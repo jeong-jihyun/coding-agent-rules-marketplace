@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { FixAll, Lists } from '@/components/lists';
 import Link from 'next/link';
 import { Line, Tile } from '@/components/icons';
-import { Bar, by, cls, IconLink, LV, NumPic, SaveButton, Top, useFile } from '@/components/ui';
+import { Bar, by, cls, Dot, IconLink, LV, NumPic, SaveButton, Top, useFile } from '@/components/ui';
 import type { Level } from '@/lib/core';
 import { SAMPLE } from '@/lib/sample';
 import { findings, nameOf, open, reset, resume, say, set, useStore, when, type State } from '@/lib/store';
@@ -34,7 +34,7 @@ function Result({ s }: { s: State }) {
   return <><Top title="점검 결과" left={<button className="icb" aria-label="새로 점검" onClick={() => { reset(); scrollTo(0, 0); }}><Line i="back" /></button>} right={<SaveButton />} />
     <NumPic k={F.length ? 'check' : 'done'}><span>{title}</span><b className="big">{F.length}</b><span>{F.length ? '확인할 것' : '문제를 찾지 못했어요'}</span></NumPic>
     <div className={`work ${showDoc ? 'doc-on' : ''}`}><div className="left">
-      <section className="card"><div className="kv3">{LV.map(([l, t, c], i) => <button key={l} aria-pressed={level === l} onClick={() => setLevel(level === l ? '' : l)}><span><i className={`dot ${c}`} />{t}</span><b>{n[i]}</b></button>)}</div><Bar F={F} total={s.total} />{(did > 0 || s.hist.length > 0) && <div className="ro did"><small>{did}가지 처리함</small><Link className="tx" href="/check/changes">고친 내용 보기</Link></div>}</section>
+      <section className="card"><div className="kv3">{LV.map(([l, t, c], i) => <button key={l} aria-pressed={level === l} onClick={() => setLevel(level === l ? '' : l)}><span><Dot c={c} n={n[i]} />{t}</span><b>{n[i]}</b></button>)}</div><Bar F={F} total={s.total} />{(did > 0 || s.hist.length > 0) && <div className="ro did"><small>{did}가지 처리함</small><Link className="tx" href="/check/changes">고친 내용 보기</Link></div>}</section>
       <FixAll s={s} F={F} />
       <button className="btn only-s" onClick={() => setShowDoc(!showDoc)}>{showDoc ? '찾은 문제 보기' : '규칙 글 보기'}</button>
       <div className="lists"><Lists F={shown} jump={i => { setHit(i); setShowDoc(true); }} />

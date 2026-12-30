@@ -2,20 +2,22 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { Bar, IconLink, Pic, Top } from '@/components/ui';
+import { Dots, IconLink, Pic, Top } from '@/components/ui';
 import { check, lineCount } from '@/lib/core';
+import { useAccount } from '@/lib/account';
 import { diff } from '@/lib/diff';
+import { onlyHere } from '@/lib/sync';
 import { change, copy, MAX_VERSIONS, open, rename, useStore, when } from '@/lib/store';
 
 export function RuleView({ id }: { id: string }) {
-  const s = useStore(), go = useRouter(), dlg = useRef<HTMLDialogElement>(null), [name, setName] = useState(''), d = s.docs.find(x => x.id === id), back = <IconLink i="back" label="내 규칙으로" href="/" />;
+  const s = useStore(), a = useAccount(), go = useRouter(), dlg = useRef<HTMLDialogElement>(null), [name, setName] = useState(''), d = s.docs.find(x => x.id === id), back = <IconLink i="back" label="내 규칙으로" href="/" />;
   if (!d) return <><Top title="저장한 규칙" left={back} /><div className="card empty"><Pic k="empty" eager /><h2>규칙을 찾을 수 없어요</h2><p>지웠거나 다른 기기에 저장한 규칙입니다.</p><Link className="btn pri" href="/">내 규칙 보기</Link></div></>;
   const n = lineCount(d.v[0].t), edit = (i: number, to = '/check') => { open(d.v[i].t, d.id); go.push(to); };
   const word = d.kind === 'skill' ? '스킬' : '규칙';
   return <><Top title={d.name} left={back} /><div className="cols"><div className="stack"><section className="card"><Gauge v={n} max={d.kind === 'skill' ? 500 : 200} /></section><button className="btn pri" onClick={() => edit(0)}>점검하고 고치기</button><button className="btn" onClick={() => edit(0, '/edit')}>편집하기</button>
     <div className="two"><button className="btn" onClick={() => { setName(d.name); dlg.current?.showModal(); }}>이름 바꾸기</button><button className="btn" onClick={() => go.push(`/rules/${copy(d)}`)}>복제하기</button></div>
     <button className="btn txt" onClick={() => { change(`“${d.name}”을 지웠습니다`, { docs: s.docs.filter(x => x !== d), docId: s.docId === d.id ? null : s.docId }); go.push('/'); }}>{word} 지우기</button></div>
-    <section className="card"><h2>저장 기록</h2>{d.v.map((v, i) => { const F = check(v.t, s.off, d.kind); return <Link key={v.at + i} className="mrow" href={`/rules/${d.id}/${Date.parse(v.at) || 0}`}><span className="ro"><b>{when(v.at)}{i ? '' : ' · 최신'}</b><b>{F.length ? `${F.length}가지` : '문제 없음'}</b></span><Bar F={F} /><small>{lineCount(v.t)}줄{d.v[i + 1] && moved(d.v[i + 1].t, v.t)}</small></Link>; })}<p className="at"><small>누르면 달라진 줄을 보고 그때 글로 되돌릴 수 있습니다. 최근 {MAX_VERSIONS}개까지 남습니다.</small></p></section></div>
+    <section className="card"><h2>저장 기록</h2>{a.step === 'in' && onlyHere([d]).length > 0 && <p className="note">비밀 값이 있는 글은 계정에 올리지 않고 이 기기에만 둡니다.</p>}{d.v.map((v, i) => { const F = check(v.t, s.off, d.kind); return <Link key={v.at + i} className="mrow" href={`/rules/${d.id}/${Date.parse(v.at) || 0}`}><span className="ro"><b>{when(v.at)}{i ? '' : ' · 최신'}</b><b>{F.length ? `${F.length}가지` : '문제 없음'}</b></span><Dots F={F} /><small>{lineCount(v.t)}줄{d.v[i + 1] && moved(d.v[i + 1].t, v.t)}</small></Link>; })}<p className="at"><small>누르면 달라진 줄을 보고 그때 글로 되돌릴 수 있습니다. 최근 {MAX_VERSIONS}개까지 남습니다.</small></p></section></div>
     <dialog ref={dlg} aria-labelledby="rn"><form method="dialog" className="stack" onSubmit={() => rename(d, name.trim())}><h2 id="rn">이름 바꾸기</h2><label>이름<input type="text" maxLength={40} value={name} onChange={e => setName(e.target.value)} /></label><button className="btn pri" disabled={!name.trim()}>바꾸기</button><button type="button" className="btn txt" onClick={() => dlg.current?.close()}>닫기</button></form></dialog></>;
 }
 const moved = (a: string, b: string) => { const R = diff(a, b), n = (k: string) => R.filter(r => r.k === k).length; return ` · 지운 줄 ${n('-')}, 넣은 줄 ${n('+')}`; };

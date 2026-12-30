@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Finding, Level } from '@/lib/core';
 import { diff, hunks } from '@/lib/diff';
+import { useAccount } from '@/lib/account';
 import { nameOf, save, say, useStore } from '@/lib/store';
+import { local } from '@/lib/sync';
 import { Line, type LineIcon } from './icons';
 
 export const LV: [Level, string, 'm' | 'l' | 'n'][] = [['must', '꼭 고치기', 'm'], ['look', '살펴보기', 'l'], ['note', '참고', 'n']];
@@ -14,6 +16,10 @@ export function Bar({ F, total = 0 }: { F: Finding[]; total?: number }) {
   const n = by(F), t = Math.max(total, F.length, 1);
   return <span className="bar" role="img" aria-label={`${LV.map(([, x], i) => `${x} ${n[i]}`).join(', ')}, 처리함 ${t - F.length}`}>{n.map((x, i) => x ? <i key={i} className={LV[i][2]} style={{ width: `${x / t * 100}%` }} /> : null)}</span>;
 }
+/* 종류별 색 점. 해당하는 것이 없으면 회색 */
+export const Dot = ({ c, n }: { c: string; n: number }) => <i className={`dot ${n ? c : 'z'}`} />;
+/* 찾은 문제 수. 세 종류를 늘 같은 자리에 보여 준다 */
+export const Dots = ({ F }: { F: Finding[] }) => { const n = by(F); return <small className="dots">{LV.map(([, t, c], i) => <span key={c}><Dot c={c} n={n[i]} />{t} {n[i]}</span>)}</small>; };
 /* 미리 줄여 둔 webp라 next/image 변환(무료 한도)을 쓰지 않는다 */
 export const Pic = ({ k, eager }: { k: string; eager?: boolean }) => <img src={`/img/rk-${k}.webp`} alt="" width={1000} height={750} loading={eager ? 'eager' : 'lazy'} />;
 export const NumPic = ({ k, children }: { k: string; children: ReactNode }) => <div className="num np"><Pic k={k} eager /><div>{children}</div></div>;
@@ -44,7 +50,7 @@ export function useFile(done: (t: string, name: string) => void) {
 
 /* 저장 버튼과 이름을 묻는 창 */
 export function SaveButton() {
-  const s = useStore(), dlg = useRef<HTMLDialogElement>(null), [name, setName] = useState(''), doc = s.docs.find(d => d.id === s.docId);
+  const s = useStore(), a = useAccount(), dlg = useRef<HTMLDialogElement>(null), [name, setName] = useState(''), doc = s.docs.find(d => d.id === s.docId);
   return <><button className="tx" onClick={() => { if (!s.text.trim()) return say('저장할 글이 없어요'); setName(nameOf(s)); dlg.current?.showModal(); }}>저장</button>
-    <dialog ref={dlg} aria-labelledby="sv"><form method="dialog" className="stack" onSubmit={() => save(name.trim() || '새 규칙')}><h2 id="sv">{s.kind === 'skill' ? '스킬 저장' : '규칙 저장'}</h2><label>이름<input type="text" maxLength={40} value={name} onChange={e => setName(e.target.value)} style={{ marginTop: 6 }} /></label><small>{doc && !doc.sample ? '이전 내용은 저장 기록에 남습니다.' : '이 기기의 이 브라우저에 저장됩니다.'}</small><button className="btn pri">저장하기</button><button type="button" className="btn txt" onClick={() => dlg.current?.close()}>닫기</button></form></dialog></>;
+    <dialog ref={dlg} aria-labelledby="sv"><form method="dialog" className="stack" onSubmit={() => save(name.trim() || '새 규칙')}><h2 id="sv">{s.kind === 'skill' ? '스킬 저장' : '규칙 저장'}</h2><label>이름<input type="text" maxLength={40} value={name} onChange={e => setName(e.target.value)} style={{ marginTop: 6 }} /></label><small>{a.step === 'in' ? local(s.text) ? '비밀 값이 있어 이 기기에만 저장됩니다. 지우고 다시 저장하면 계정에도 올라갑니다.' : '이 기기와 내 계정에 저장됩니다.' : '이 기기의 이 브라우저에 저장됩니다.'}{doc && !doc.sample && ' 이전 내용은 저장 기록에 남습니다.'}</small><button className="btn pri">저장하기</button><button type="button" className="btn txt" onClick={() => dlg.current?.close()}>닫기</button></form></dialog></>;
 }

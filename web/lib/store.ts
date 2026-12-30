@@ -44,6 +44,12 @@ export function set(p: Partial<State>): boolean {
   emit(); return ok;
 }
 export const get = () => state;
+/* 규칙이나 설정이 바뀌면 알려 준다(계정과 맞추기용) */
+export function onChange(f: () => void) { let was = state; const g = () => { const s = state, moved = s.docs !== was.docs || s.off !== was.off || s.tools !== was.tools || s.spell !== was.spell; was = s; if (moved) f(); }; return subscribe(g); }
+/* 다른 기기에서 온 것을 넣는다. 지금 쓰는 글은 건드리지 않는다 */
+export const putSynced = (p: Partial<State> & { docs: Doc[] }) => set({ ...p, docId: p.docs.some(d => d.id === state.docId) ? state.docId : null });
+/* 이 기기에서 내 규칙과 쓰던 글을 모두 지운다 */
+export const wipe = () => { toast = null; set(INIT); };
 export const useStore = () => useSyncExternalStore(subscribe, () => state, () => INIT);
 export const useToast = () => useSyncExternalStore(subscribe, () => toast, () => null);
 

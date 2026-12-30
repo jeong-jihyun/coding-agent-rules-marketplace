@@ -17,6 +17,7 @@ const SECRET: [string, RegExp][] = [
   ['개인 키', /-----BEGIN [A-Z ]*PRIVATE KEY-----/], ['접속 비밀번호', /\b[a-z][a-z0-9+]*:\/\/[^\s:/@]+:[^\s@/]{3,}@/i],
   ['비밀번호', /(password|passwd|비밀번호|암호|secret|token|api[-_ ]?key)\s*[:=]\s*['"]?(?=[^\s`'"<\[{$()가-힣]*\d)[^\s`'"<\[{$()가-힣]{6,}/i],
   ['내부 주소', /\b(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(:\d+)?\b/]];
+export const hasSecret = (t: string) => t.split('\n').some(x => !!secretIn(x));
 const secretIn = (t: string) => SECRET.find(([n, re]) => { const m = t.match(re); if (!m) return false; if (n === '비밀번호') return !HOLD.test(m[0].replace(/^[^:=]*[:=]\s*/, '')); return n !== '접속 비밀번호' || !HOLD.test(m[0].split(':').at(-1)!); })?.[0];
 /* 이름만 나온 줄(npm 패키지 등)은 빼고, 그 도구로 실행하거나 쓰라고 한 줄만 본다 */
 const pm = (x: string) => new RegExp(`\\b${x}\\s+(install|i|ci|add|remove|run|test|exec|dlx|build|dev|start|lint)\\b|\\b(use|using|prefer|with)\\s+[\`*]*${x}\\b(?![\`*]*\\s+(packages?|modules?|registry|scripts?|workspaces?))|\\b${x}[\`*]*\\s?(으로|로|을|를|만)(?=\\s)`, 'i');
