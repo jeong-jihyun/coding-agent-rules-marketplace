@@ -17,7 +17,7 @@ export default function Home() {
     ['done', '고치기', '버튼 한 번으로 고쳐요', '잘못 눌러도 되돌릴 수 있습니다', sample],
     ['convert', '변환', '도구에 맞는 파일로 바꿔요', 'Claude Code, Codex, Cursor 등 5가지', () => go.push('/convert')]];
   return <>
-    <section id="hero"><img src="/img/rk-cover.webp" alt="코드 한 줄이 주황색으로 표시된 모니터가 있는 밝은 책상" fetchPriority="high" /><div className="in"><h1>AI 코딩 규칙,<br />어긋난 곳부터 찾아요</h1><p>겹치거나 어긋난 지시를 찾아 고치고, 쓰는 도구에 맞는 파일로 바꿉니다.</p><button className="btn pri" onClick={fresh}>규칙 점검하기</button></div></section>
+    <section id="hero"><img src="/img/rk-cover.webp" alt="한 줄이 주황색으로 표시된 노트북이 놓인 밝은 책상" fetchPriority="high" /><div className="in"><h1>AI 코딩 규칙,<br />어긋난 곳부터 찾아요</h1><p>겹치거나 어긋난 지시를 찾아 고치고, 쓰는 도구에 맞는 파일로 바꿉니다.</p><button className="btn pri" onClick={fresh}>규칙 점검하기</button></div></section>
     <main>
       <section className="sec"><div className="st"><h2>내 규칙</h2>{s.docs.length > 3 ? <button className="tx" onClick={() => setAll(!all)}>{all ? '접기' : '모두 보기'}</button> : <button className="tx" onClick={fresh}>새로 점검</button>}</div>
         <div className="grid3">{(all ? s.docs : s.docs.slice(0, 3)).map(d => { const F = check(d.v[0].t, s.off, d.kind), n = by(F); return <Link key={d.id} className="pc" href={`/rules/${d.id}`}>
