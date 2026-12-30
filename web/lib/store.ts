@@ -17,9 +17,10 @@ let state = INIT, toast: Toast = null, loaded = false, timer: ReturnType<typeof 
 const subs = new Set<() => void>();
 const emit = () => subs.forEach(f => f());
 
+/* 처음 글(base)이 없던 때 저장한 것은 지금 글을 처음 글로 본다 */
 function read(raw: string | null) {
   if (!raw) return;
-  try { const s = JSON.parse(raw); if (s && Array.isArray(s.docs) && typeof s.text === 'string') state = { ...INIT, ...s }; } catch { /* 망가진 저장값은 버리고 처음 상태로 */ }
+  try { const s = JSON.parse(raw); if (s && Array.isArray(s.docs) && typeof s.text === 'string') state = { ...INIT, base: s.text, ...s }; } catch { /* 망가진 저장값은 버리고 처음 상태로 */ }
 }
 function subscribe(f: () => void) {
   subs.add(f);
