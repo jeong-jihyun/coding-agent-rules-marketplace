@@ -7,7 +7,7 @@ import { Lists } from '@/components/lists';
 import { IconLink, SaveButton, Top } from '@/components/ui';
 import type { EditorHandle } from '@/components/editor';
 import { front, setFront, type Kind } from '@/lib/front';
-import { findings, nameOf, set, useStore } from '@/lib/store';
+import { findings, nameOf, set, type, useStore } from '@/lib/store';
 
 const Editor = dynamic(() => import('@/components/editor'), { ssr: false, loading: () => <div className="cmw wait">편집기를 여는 중</div> });
 type Tab = 'src' | 'view' | 'bad';
@@ -25,7 +25,7 @@ export function EditView() {
       <section className="bad stack" aria-label="찾은 문제">{F.length ? <Lists F={F} jump={jump} /> : <div className="card empty"><h2>{s.text.trim() ? '문제를 찾지 못했어요' : '아직 글이 없어요'}</h2></div>}</section></div></>;
 }
 function Fields({ text }: { text: string }) {
-  const f = front(text), put = (k: 'name' | 'description', v: string) => set({ text: setFront(text, k, v), done: true });
+  const f = front(text), put = (k: 'name' | 'description', v: string) => type(setFront(text, k, v));
   return <section className="card stack flds"><label><b>스킬 이름</b><input type="text" value={f?.name ?? ''} placeholder="report-summary" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={e => put('name', e.target.value)} /></label>
     <label><b>설명</b><textarea rows={2} value={f?.description ?? ''} placeholder="무엇을 하는지, 언제 쓰는지" onChange={e => put('description', e.target.value)} /><small>{(f?.description.length ?? 0).toLocaleString()} / 1,024자</small></label></section>;
 }

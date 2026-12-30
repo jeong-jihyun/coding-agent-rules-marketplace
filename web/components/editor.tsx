@@ -9,7 +9,7 @@ import { drawSelection, EditorView, keymap, lineNumbers, placeholder } from '@co
 import { tags as t } from '@lezer/highlight';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { fixes, type Finding } from '@/lib/core';
-import { change, get, say, set } from '@/lib/store';
+import { change, get, say, set, type } from '@/lib/store';
 import { tidy } from '@/lib/tidy';
 import { Line, type LineIcon } from './icons';
 
@@ -44,7 +44,7 @@ export default function Editor({ ref, text, F, spell, at }: { ref: Ref<EditorHan
       lineNumbers(), history(), drawSelection(), EditorView.lineWrapping, keymap.of([{ key: 'Mod-b', run: x => { wrap(x, '**'); return true; } }, ...defaultKeymap, ...historyKeymap]),
       yamlFrontmatter({ content: markdown({ base: markdownLanguage }) }), syntaxHighlighting(look), placeholder('여기에 쓰거나 붙여넣으세요'), sp.current.of(spelling(get().spell)),
       EditorView.scrollMargins.of(x => x.scrollDOM.scrollHeight > x.scrollDOM.clientHeight + 1 ? null : { top: 130, bottom: 100 }),
-      EditorView.updateListener.of(u => { if (u.docChanged) { const n = u.state.doc.toString(); if (n !== get().text) set({ text: n, done: true }); } })] }) });
+      EditorView.updateListener.of(u => { if (u.docChanged) { const n = u.state.doc.toString(); type(n); } })] }) });
     return () => { v.destroy(); view.current = null; };
   }, []);
   /* 밖에서 고친 글(이름 칸, 고치기 버튼, 되돌리기)을 달라진 부분만 옮긴다 */

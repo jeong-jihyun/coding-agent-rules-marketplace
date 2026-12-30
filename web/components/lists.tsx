@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
-import { fixes, RULES, type Finding } from '@/lib/core';
-import { change, useStore } from '@/lib/store';
+import { useRef, useState } from 'react';
+import { auto, fixAll, fixes, RULES, type Finding } from '@/lib/core';
+import { change, useStore, type State } from '@/lib/store';
 import { Line, Tile } from './icons';
 import { cls } from './ui';
 
@@ -24,4 +24,15 @@ function One({ f, on, toggle, jump }: { f: Finding; on: boolean; toggle: () => v
       {f.fix === 'append' && <button className="btn sm pri" onClick={() => setEdit(`- 작업을 마치면 \`${pm} run build\`로 확인한다.`)}>명령 적기</button>}
       {f.fix === 'open' && path !== '/edit' && <Link className="btn sm pri" href="/edit">편집기에서 고치기</Link>}
       <button className="btn sm" onClick={() => change('이번 점검에서는 그대로 둡니다', { skip: [...s.skip, f.key] })}>그대로 두기</button></div>}</>}</div>;
+}
+
+/* 고를 필요 없는 문제를 미리 보고 한꺼번에 고친다 */
+export function FixAll({ s, F }: { s: State; F: Finding[] }) {
+  const A = auto(s.text, F), dlg = useRef<HTMLDialogElement>(null), [no, setNo] = useState<string[]>([]), L = s.text.split('\n'), on = A.filter(f => !no.includes(f.key));
+  if (A.length < 2) return null;
+  const run = () => { if (on.length) change(`${on.length}가지를 고쳤습니다`, { text: fixAll(s.text, on.map(f => f.key), s.off, s.kind) }); };
+  return <><button className="btn" onClick={() => { setNo([]); dlg.current?.showModal(); }}>한 번에 고치기 {A.length}</button>
+    <dialog ref={dlg} className="fa" aria-labelledby="fa"><form method="dialog" onSubmit={run}><h2 id="fa">한 번에 고치기</h2><p>고치지 않을 것은 체크를 빼세요.</p>
+      <div className="fl">{A.map(f => { const i = f.lines.at(-1)!, x = fixes(s.text, f)[0]; const after = f.fix === 'del' ? null : x.text.split('\n')[f.lines[0]]; return <label key={f.key}><input type="checkbox" checked={!no.includes(f.key)} onChange={e => setNo(e.target.checked ? no.filter(k => k !== f.key) : [...no, f.key])} /><span><b>{RULES[f.id][0]}</b><small>{i + 1}번 줄 {f.fix === 'del' ? '지우기' : '바꾸기'}</small><del>{L[i].trim()}</del>{after && <ins>{after.trim()}</ins>}</span></label>; })}</div>
+      <button className="btn pri" disabled={!on.length}>{on.length}가지 고치기</button><button type="button" className="btn txt" onClick={() => dlg.current?.close()}>닫기</button></form></dialog></>;
 }

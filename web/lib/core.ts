@@ -126,3 +126,12 @@ export function fixes(text: string, f: Finding): { name: string; msg: string; te
 }
 /* 스킬은 도구마다 두는 폴더만 다르고 내용은 같다 */
 export const SKILL_DIRS: [string, string][] = [['Claude Code', '.claude/skills'], ['Codex 등 공통', '.agents/skills']];
+
+/* 고를 필요 없이 한 가지로만 고칠 수 있는 문제 */
+export const auto = (text: string, F: Finding[]) => F.filter(f => f.id !== 'conflict' && fixes(text, f).length === 1);
+/* 고른 문제를 차례로 고친다. 줄이 지워지면 번호가 바뀌므로 고칠 때마다 다시 찾는다. 똑같은 줄은 뒤에서부터 지운다 */
+export function fixAll(text: string, keys: string[], off: Off = {}, kind: Kind = 'rule'): string {
+  const left = new Set(keys); let t = text;
+  while (left.size) { const f = check(t, off, kind).reverse().find(x => left.has(x.key)); if (!f) break; left.delete(f.key); t = fixes(t, f)[0]?.text ?? t; }
+  return t;
+}
