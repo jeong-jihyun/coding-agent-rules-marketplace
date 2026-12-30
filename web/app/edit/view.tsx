@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import gfm from 'remark-gfm';
+import { Console, type ConsoleHandle } from '@/components/console';
 import { Lists } from '@/components/lists';
 import { Line } from '@/components/icons';
 import { clip, IconLink, SaveButton, Top, useFiles } from '@/components/ui';
@@ -15,19 +16,20 @@ const Editor = dynamic(() => import('@/components/editor'), { ssr: false, loadin
 type Tab = 'src' | 'view' | 'bad';
 
 export function EditView() {
-  const s = useStore(), late = useDeferredValue(s), F = useMemo(() => findings(late), [late]), ed = useRef<EditorHandle>(null), [tab, setTab] = useState<Tab>('src');
+  const s = useStore(), late = useDeferredValue(s), F = useMemo(() => findings(late), [late]), ed = useRef<EditorHandle>(null), con = useRef<ConsoleHandle>(null), [tab, setTab] = useState<Tab>('src');
   const go = useRouter(), file = useFiles(u => { open(u.text, null, u.name); setTab('src'); }, () => go.push('/'));
   const paste = async () => { const t = await clip(); if (!t) return; setTab('src'); if (s.text.trim() && ed.current) ed.current.insert(t); else open(t); };
-  const jump = (i: number) => { setTab('src'); requestAnimationFrame(() => ed.current?.jump(i)); };
+  const jump = (i: number, col?: number) => { setTab('src'); requestAnimationFrame(() => ed.current?.jump(i, col)); };
   const pick = (t: Tab, name: string) => <button aria-pressed={tab === t } data-t={t} onClick={() => setTab(t)}>{name}</button>;
   return <><Top title={nameOf(s)} left={<IconLink i="back" label="점검으로" href="/check" />} right={<SaveButton />} />
     <div className="seg" role="group" aria-label="파일 종류">{([['rule', '규칙 파일'], ['skill', '스킬 파일']] as [Kind, string][]).map(([k, t]) => <button key={k} aria-pressed={s.kind === k} onClick={() => set({ kind: k })}>{t}</button>)}</div>
     <div className="two up"><button className="btn" onClick={file.pick}><Line i="up" />파일 올리기</button><button className="btn" onClick={() => void paste()}><Line i="paste" />붙여넣기</button></div>{file.input}
     {s.kind === 'skill' && <Fields text={s.text} />}
     <div className="ed" data-tab={tab}><div className="tabs edt">{pick('src', '원문')}{pick('view', '미리보기')}{pick('bad', `문제 ${F.length}`)}</div>
-      <section className="src card" aria-label="원문"><Editor ref={ed} text={s.text} F={F} spell={s.spell} at={late.text} /></section>
+      <section className="src card" aria-label="원문"><Editor ref={ed} run={() => con.current?.run()} text={s.text} F={F} spell={s.spell} at={late.text} /></section>
       <section className="view card md" aria-label="미리보기"><Preview text={late.text} /></section>
-      <section className="bad stack" aria-label="찾은 문제">{F.length ? <Lists F={F} jump={jump} /> : <div className="card empty"><h2>{s.text.trim() ? '문제를 찾지 못했어요' : '아직 글이 없어요'}</h2></div>}</section></div></>;
+      <section className="bad stack" aria-label="찾은 문제">{F.length ? <Lists F={F} jump={jump} /> : <div className="card empty"><h2>{s.text.trim() ? '문제를 찾지 못했어요' : '아직 글이 없어요'}</h2></div>}</section></div>
+    <Console ref={con} jump={jump} fix={() => setTab('bad')} /></>;
 }
 function Fields({ text }: { text: string }) {
   const f = front(text), put = (k: 'name' | 'description', v: string) => type(setFront(text, k, v));
