@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Finding, Level } from '@/lib/core';
+import { diff, hunks } from '@/lib/diff';
 import { nameOf, save, say, useStore } from '@/lib/store';
 import { Line, type LineIcon } from './icons';
 
@@ -19,6 +20,16 @@ export const NumPic = ({ k, children }: { k: string; children: ReactNode }) => <
 export const Top = ({ title, left, right }: { title: string; left?: ReactNode; right?: ReactNode }) => <div className="top3">{left ?? <span />}<h1>{title}</h1>{right ?? <span />}</div>;
 export const IconLink = ({ i, label, href }: { i: LineIcon; label: string; href: string }) => <Link className="icb" aria-label={label} href={href}><Line i={i} /></Link>;
 
+export function download(data: BlobPart, name: string, type: string) {
+  const u = URL.createObjectURL(new Blob([data], { type })), a = document.createElement('a'); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); say(`${name}를 내려받았습니다`);
+}
+
+/* 두 글에서 달라진 줄 */
+export function Diff({ from, to, same, label }: { from: string; to: string; same: string; label: string }) {
+  const R = useMemo(() => diff(from, to), [from, to]), H = hunks(R), n = (k: string) => R.filter(r => r.k === k).length;
+  return <><div className="ro"><h2>달라진 줄</h2><small>지운 줄 {n('-')} · 넣은 줄 {n('+')}</small></div>
+    {H.length ? <div className="doc df" tabIndex={0} role="region" aria-label={label}>{H.map((r, i) => r ? <div key={i} className={`ln ${r.k === '-' ? 'del' : r.k === '+' ? 'add' : ''}`}><i>{r.a}</i><b aria-label={r.k === '-' ? '지움' : r.k === '+' ? '넣음' : undefined}>{r.k}</b><span>{r.t || ' '}</span></div> : <div key={i} className="gap" aria-hidden="true">⋯</div>)}</div> : <p className="at">{same}</p>}</>;
+}
 /* 파일 고르기. 1MB보다 작은 글 파일만 받는다 */
 export function useFile(done: (t: string, name: string) => void) {
   const ref = useRef<HTMLInputElement>(null);
