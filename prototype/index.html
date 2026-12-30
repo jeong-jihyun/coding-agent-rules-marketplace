@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>규칙서랍 프로토타입</title>
-<meta name="claude:search" content="규칙서랍(RULE DRAWER) 앱의 누를 수 있는 프로토타입. AI 코딩 도구가 읽는 규칙 파일(AGENTS.md, CLAUDE.md)을 붙여넣어 중복, 충돌, 비밀 정보, 모호한 표현을 점검하고 고친 뒤 도구별 파일로 변환한다. 밝은 회백 바탕, 나무 서랍장 사진 표지, 큰 숫자와 색 막대.">
+<title>Rule Keeper 프로토타입</title>
+<meta name="claude:search" content="Rule Keeper(룰키퍼) 앱의 누를 수 있는 프로토타입. AI 코딩 도구가 읽는 규칙 파일(AGENTS.md, CLAUDE.md)을 붙여넣어 중복, 충돌, 비밀 정보, 모호한 표현을 점검하고 고친 뒤 도구별 파일로 변환한다. 밝은 회백 바탕, 개발자 책상 사진 표지, 큰 숫자와 색 막대.">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
@@ -28,7 +28,7 @@ textarea,input[type=text]{width:100%;border:1px solid #C9C7D6;border-radius:14px
 .big{font-size:60px;line-height:1.1;letter-spacing:-2px;font-weight:700;display:block}
 /* 틀 */
 header.site{display:none}.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;min-height:44px}
-.mark{width:32px;height:32px;border-radius:10px;background:var(--p);display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:7px}.mark i{background:#fff;border-radius:2px}.mark i:last-child{background:var(--or)}
+.mark{width:34px;height:34px;border-radius:10px;background:var(--p);color:#fff;display:grid;place-items:center}.mark svg{width:22px;stroke-width:2}
 main,.screen{container-type:inline-size}main{padding:6px 20px 164px;max-width:1200px;margin:auto}main:focus{outline:0}
 #nav,.nv{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--line)}#nav{position:fixed;inset:auto 0 0;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
 #nav button,.nv button{min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;color:var(--mut)}[aria-current]{color:var(--p)!important;font-weight:700}
@@ -41,19 +41,18 @@ main,.screen{container-type:inline-size}main{padding:6px 20px 164px;max-width:12
 </style>
 </head>
 <body>
-<header class="site"><button class="brand" data-go="drawer"><span class="mark"><i></i><i></i><i></i><i></i></span>규칙서랍</button><button class="tx" id="who1"></button></header>
+<header class="site"><button class="brand" data-go="drawer"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 2.800v5.400c0 4.600-3 8-7.500 9.800-4.500-1.800-7.500-5.200-7.500-9.800V5.800z"/><path d="M8.500 11.800l2.500 2.500 4.500-4.800"/></svg></span>Rule Keeper</button><button class="tx" id="who1"></button></header>
 <nav id="nav" aria-label="주 메뉴"></nav>
 <style>
 img{display:block;object-fit:cover;background:#E3E3E8}
 #hero{display:block;max-width:1200px;margin:auto;padding:16px 20px 4px}#hero .in{display:grid;gap:18px}#hero h2{font-size:28px;line-height:1.25;letter-spacing:-.8px}#hero p{display:none}#hero .btn{margin-top:14px}
-.cover{position:relative;margin:0}.cover img{width:100%;height:200px;border-radius:24px}.tag{position:absolute;background:#fff;border-radius:8px;padding:5px 11px;font-size:14px;font-weight:700;box-shadow:0 6px 16px #0003}.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:7px}
-.t1{left:7%;top:16%;--c:var(--or)}.t2{left:40%;top:45%;--c:var(--sky)}.t3{right:7%;bottom:12%;--c:#B9AEF0}
+.cover{position:relative;margin:0}.cover img{width:100%;height:200px;border-radius:24px}.cover figcaption{position:absolute;left:14px;bottom:14px;background:#fff;border-radius:14px;padding:10px 16px;box-shadow:0 8px 22px #0003;font-size:15px}.cover small{font-size:13px}
 .np{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;text-align:left;padding:4px 0 18px}.np img{width:100%;aspect-ratio:4/3;border-radius:22px}.num.np span{display:block}
 .card .cov{width:calc(100% + 40px);height:120px;margin:-20px -20px 16px;border-radius:21px 21px 0 0}.empty img{width:min(100%,360px);height:200px;border-radius:20px}
-@media(min-width:760px){#hero .in{grid-template-columns:1fr 1.250fr;align-items:center;gap:44px}#hero h2{font-size:40px}#hero p{display:block;font-size:18px;margin-top:12px}#hero .btn{width:auto;min-width:200px;display:inline-flex;margin-top:24px}.cover img{height:380px;border-radius:30px}.tag{font-size:17px;padding:8px 16px}.card .cov{height:150px}}
+@media(min-width:760px){#hero .in{grid-template-columns:1fr 1.250fr;align-items:center;gap:44px}#hero h2{font-size:40px}#hero p{display:block;font-size:18px;margin-top:12px}#hero .btn{width:auto;min-width:200px;display:inline-flex;margin-top:24px}.cover img{height:380px;border-radius:30px}.cover figcaption{left:22px;bottom:22px;padding:14px 20px;font-size:17px}.cover small{font-size:14px}.card .cov{height:150px}}
 @media(min-width:1000px){#hero h2{font-size:46px}}
 </style>
-<section id="hero"><div class="in"><figure class="cover"><img src="https://images.unsplash.com/photo-1544383835-bda2bc66a55d?auto=format&fit=crop&w=1300&q=75" alt="이름표가 붙은 나무 서랍장"><span class="tag t1">AGENTS.md</span><span class="tag t2">CLAUDE.md</span><span class="tag t3">GEMINI.md</span></figure><div><h2>흩어진 AI 규칙을<br>서랍처럼 정리하세요</h2><p>겹치거나 어긋난 지시를 찾아 고치고, 쓰는 도구에 맞는 파일로 꺼내 씁니다.</p><button class="btn pri" data-a="new">규칙 점검하기</button></div></div></section>
+<section id="hero"><div class="in"><figure class="cover"><img src="https://images.unsplash.com/photo-1659079631735-2228a7ce943e?auto=format&fit=crop&w=1300&q=75" alt="모니터와 노트북, 책장이 있는 밝은 개발자 책상"><figcaption aria-hidden="true"><b>패키지 도구 지시가 서로 달라요</b><small>5번 줄 pnpm, 20번 줄 npm</small></figcaption></figure><div><h2>AI 코딩 규칙,<br>어긋난 곳부터 찾아요</h2><p>겹치거나 어긋난 지시를 찾아 고치고, 쓰는 도구에 맞는 파일로 꺼내 씁니다.</p><button class="btn pri" data-a="new">규칙 점검하기</button></div></div></section>
 <main id="main" tabindex="-1"></main>
 <style>
 .top3{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;min-height:60px}.top3 h1{font-size:19px;text-align:center;letter-spacing:-.3px}.top3>:last-child{justify-self:end}
@@ -79,7 +78,7 @@ dialog{border:0;border-radius:26px;padding:26px;width:min(420px,calc(100vw - 32p
 @media(min-width:1000px){#toast{bottom:28px}}
 </style>
 <dialog id="login" aria-labelledby="lt"><div class="stack"><h2 id="lt">폰과 PC에서 이어 쓰기</h2><p>점검과 변환은 로그인 없이도 됩니다.</p><button class="btn" data-login="구글">구글로 계속</button><button class="btn" data-login="카카오">카카오로 계속</button><button class="btn" data-login="네이버">네이버로 계속</button><small>시안이라 실제 로그인은 연결되지 않았습니다.</small><button class="btn txt" data-x>닫기</button></div></dialog>
-<dialog id="save" aria-labelledby="st"><form method="dialog" class="stack" id="saveForm"><h2 id="st">서랍에 저장</h2><label>이름<input type="text" id="saveName" maxlength="40" style="margin-top:6px"></label><small id="saveNote"></small><button class="btn pri">저장하기</button><button type="button" class="btn txt" data-x>닫기</button></form></dialog>
+<dialog id="save" aria-labelledby="st"><form method="dialog" class="stack" id="saveForm"><h2 id="st">규칙 저장</h2><label>이름<input type="text" id="saveName" maxlength="40" style="margin-top:6px"></label><small id="saveNote"></small><button class="btn pri">저장하기</button><button type="button" class="btn txt" data-x>닫기</button></form></dialog>
 <div id="toast" role="status"></div>
 <script src="core.js"></script>
 <script src="app.js"></script>

@@ -2,7 +2,7 @@
 const $ = (q, r = document) => r.querySelector(q), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* 선 아이콘(탭·버튼)과 채운 아이콘(타일·선택된 탭) */
 const ic = {
- drawer: '<rect x="4" y="3.500" width="16" height="17" rx="3.500"/><path d="M4 12h16M10 7.800h4M10 16.200h4"/>', check: '<rect x="4.500" y="4.500" width="15" height="16" rx="3.500"/><path d="M9 3v3M15 3v3M8.800 13.200l2.300 2.300 4.200-4.600"/>',
+ drawer: '<rect x="4" y="3.500" width="16" height="17" rx="3.500"/><path d="M8 8.500h8M8 12h8M8 15.500h5"/>', check: '<rect x="4.500" y="4.500" width="15" height="16" rx="3.500"/><path d="M9 3v3M15 3v3M8.800 13.200l2.300 2.300 4.200-4.600"/>',
  convert: '<path d="M4 8.500h15l-4-4M20 15.500H5l4 4"/>', setup: '<path d="M12 2.800l8 4.600v9.200l-8 4.600-8-4.600V7.400z"/><circle cx="12" cy="12" r="3"/>',
  back: '<path d="M15 4l-8 8 8 8"/>', plus: '<path d="M12 4v16M4 12h16"/>', next: '<path d="M9 5l7 7-7 7"/>', down: '<path d="M6 9l6 6 6-6"/>',
  star: '<path d="M12 4l2.400 5 5.600.7-4.100 3.800 1.100 5.500-5-2.800-5 2.800 1.100-5.500L4 9.700 9.600 9z"/>', file: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>' };
@@ -12,11 +12,11 @@ const fi = {
  vague: '<path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm3 5.200v2.300h2.300V9.200zm3.900 0v2.300h2.300V9.200zm3.900 0v2.300H17V9.200z"/>', empty: '<path d="M4 4h16v5H4zM4 11h2.500v2H4zM4 15h2.500v2H4zM9 11h11v2H9zM9 15h7v2H9z" fill-rule="evenodd"/>',
  cmd: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2 4v2l2.500 2L6 14v2l5-3.200v-1.600zm6 6.500V16h6v-1.500z" fill-rule="evenodd"/>', doc: '<path d="M7 2h7l6 6v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm2 9v1.800h7V11zm0 4v1.800h7V15z" fill-rule="evenodd"/>' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ic[k]}</svg>`, tile = (k, c) => `<span class="tile ${c}"><svg class="fill" viewBox="0 0 24 24" aria-hidden="true">${fi[k]}</svg></span>`;
-const TABS = [['drawer', '내 서랍'], ['check', '점검'], ['convert', '변환'], ['setup', '설정']];
+const TABS = [['drawer', '내 규칙'], ['check', '점검'], ['convert', '변환'], ['setup', '설정']];
 /* 사진: Unsplash 무료 라이선스. 원본 주소를 그대로 불러온다 */
-const PH = { cover: '1544383835-bda2bc66a55d', mess: '1790861878538-a9dcb8e4d42a', tidy: '1488998427799-e3362cec87c3', empty: '1781032384670-d0eb7a79f1af', binders: '1633520833019-e34afd4b8fad', laptop: '1533740566848-5f7d3e04e3d7', brass: '1769092992803-ee97d235ba87' };
+const PH = { review: '1763568258338-94886e7533ab', tidy: '1488998427799-e3362cec87c3', laptop: '1533740566848-5f7d3e04e3d7', tools: '1580894894513-541e068a3e2b', dark: '1537432376769-00f5c2f4c8d2', lamp: '1634711853733-9bff20b2639d' };
 const pic = (k, w, c = '') => `<img class="${c}" src="https://images.unsplash.com/photo-${PH[k]}?auto=format&fit=crop&w=${w}&q=70" alt="">`;
-const numPic = (k, body) => `<div class="num np">${pic(k, 640)}<div>${body}</div></div>`, COVERS = ['brass', 'laptop', 'binders', 'tidy'];
+const numPic = (k, body) => `<div class="num np">${pic(k, 640)}<div>${body}</div></div>`, COVERS = ['dark', 'laptop', 'lamp', 'tidy'];
 const SAMPLE = `# 쇼핑몰 프로젝트 규칙
 
 ## 기본
@@ -57,19 +57,19 @@ const gauge = (v, max) => { const r = 100, len = Math.PI * r, p = Math.min(v / m
 const V = {
 drawer: () => {
   const d = S.docs.find(x => x.id === S.open);
-  if (d) { const n = d.v[0].t.split('\n').length; return top(esc(d.name), icb('back', '내 서랍으로', 'data-a="back"')) + `<div class="cols"><div class="stack"><section class="card">${gauge(n, 200)}</section><button class="btn pri" data-ver="0">점검하고 고치기</button><button class="btn txt" data-a="del">서랍에서 지우기</button></div><section class="card"><h2>저장 기록</h2>${d.v.map((v, i) => { const F = Core.check(v.t, S.off); return `<button class="mrow" data-ver="${i}"><span class="ro"><b>${v.at}${i ? '' : ' · 최신'}</b><b>${F.length ? F.length + '가지' : '문제 없음'}</b></span>${bar(F, F.length || 1)}<small>${v.t.split('\n').length}줄</small></button>`; }).join('')}</section></div>`; }
-  if (!S.docs.length) return top('내 서랍', '', icb('plus', '새 규칙 점검', 'data-a="new"')) + `<div class="card empty">${pic('empty', 800)}<h2>서랍이 비어 있어요</h2><button class="btn pri" data-a="new">규칙 점검하기</button></div>`;
+  if (d) { const n = d.v[0].t.split('\n').length; return top(esc(d.name), icb('back', '내 규칙으로', 'data-a="back"')) + `<div class="cols"><div class="stack"><section class="card">${gauge(n, 200)}</section><button class="btn pri" data-ver="0">점검하고 고치기</button><button class="btn txt" data-a="del">규칙 지우기</button></div><section class="card"><h2>저장 기록</h2>${d.v.map((v, i) => { const F = Core.check(v.t, S.off); return `<button class="mrow" data-ver="${i}"><span class="ro"><b>${v.at}${i ? '' : ' · 최신'}</b><b>${F.length ? F.length + '가지' : '문제 없음'}</b></span>${bar(F, F.length || 1)}<small>${v.t.split('\n').length}줄</small></button>`; }).join('')}</section></div>`; }
+  if (!S.docs.length) return top('내 규칙', '', icb('plus', '새 규칙 점검', 'data-a="new"')) + `<div class="card empty">${pic('laptop', 800)}<h2>저장한 규칙이 없어요</h2><button class="btn pri" data-a="new">규칙 점검하기</button></div>`;
   const all = S.docs.map(x => Core.check(x.v[0].t, S.off)), F = all.flat(), ok = all.filter(x => !x.length).length;
-  return top('내 서랍', '', icb('plus', '새 규칙 점검', 'data-a="new"')) + `<section class="card kv"><div><span>확인할 것</span><b>${F.length}가지</b></div><div><span>저장한 규칙</span><b>${S.docs.length}개</b></div><div><span>문제 없는 규칙</span><b>${ok}개</b></div>${bar(F, F.length || 1)}</section>
+  return top('내 규칙', '', icb('plus', '새 규칙 점검', 'data-a="new"')) + `<section class="card kv"><div><span>확인할 것</span><b>${F.length}가지</b></div><div><span>저장한 규칙</span><b>${S.docs.length}개</b></div><div><span>문제 없는 규칙</span><b>${ok}개</b></div>${bar(F, F.length || 1)}</section>
 <div class="cards">${S.docs.map((x, i) => { const n = by(all[i]), c = all[i].length; return `<section class="card">${pic(COVERS[(x.id - 2 + 400) % 4 | 0] || 'tidy', 800, 'cov')}<button class="hd" data-doc="${x.id}">${tile('doc', c ? 'm' : 'n')}<span>${esc(x.name)}</span><em>${c ? c + '가지' : '문제 없음'}</em></button>${LV.map(([, t], k) => n[k] ? `<div class="mrow"><span class="ro"><b>${t}</b><b>${n[k]}</b></span><div class="bar thin"><i class="${'mln'[k]}" style="width:${n[k] / c * 100}%"></i></div></div>` : '').join('')}<small class="at">${x.v[0].at} 저장</small></section>`; }).join('')}</div>${S.user ? '' : `<section class="card">${link(tile('secret', 'l'), '폰과 PC에서 이어 쓰기', '로그인하면 저장한 규칙이 따라옵니다', 'data-a="login"')}</section>`}`;
 },
 
 check: () => {
-  if (!S.done) return top('규칙 점검', icb('back', '내 서랍으로', 'data-go="drawer"')) + `<div class="cols"><section class="card stack"><label for="t-check"><b>규칙 붙여넣기</b></label><textarea id="t-check" rows="11" placeholder="CLAUDE.md나 AGENTS.md 내용">${esc(S.text)}</textarea><button class="btn pri" data-a="run">점검하기</button></section><section class="card">${link(tile('vague', 'l'), '예시로 해 보기', '문제가 섞인 규칙을 넣어 드려요', 'data-a="sample"')}${link(tile('doc', 'n'), '파일 열기', '.md, .mdc, .txt', 'data-a="file"')}</section></div>`;
+  if (!S.done) return top('규칙 점검', icb('back', '내 규칙으로', 'data-go="drawer"')) + `<div class="cols"><section class="card stack"><label for="t-check"><b>규칙 붙여넣기</b></label><textarea id="t-check" rows="11" placeholder="CLAUDE.md나 AGENTS.md 내용">${esc(S.text)}</textarea><button class="btn pri" data-a="run">점검하기</button></section><section class="card">${link(tile('vague', 'l'), '예시로 해 보기', '문제가 섞인 규칙을 넣어 드려요', 'data-a="sample"')}${link(tile('doc', 'n'), '파일 열기', '.md, .mdc, .txt', 'data-a="file"')}</section></div>`;
   const F = finds(), n = by(F), shown = S.level ? F.filter(f => f.level === S.level) : F, L = S.text.split('\n'), mark = {}, doc = S.docs.find(d => d.id === S.docId);
   [...F].reverse().forEach(f => f.lines.forEach(i => mark[i] = cls[f.level]));
   const kinds = [...new Set(shown.map(f => f.id))], sel = shown.some(f => f.key === S.sel) ? S.sel : shown[0]?.key, did = Math.max(S.total - F.length, 0);
-  return top('점검 결과', icb('back', '새로 점검', 'data-a="new"'), '<button class="tx" data-a="save">저장</button>') + `${numPic(F.length ? 'mess' : 'tidy', `<span>${esc(doc ? doc.name : L[0].replace(/^#+\s*/, '') || '새 규칙')}</span><b class="big">${F.length}</b><span>${F.length ? '확인할 것' : '문제를 찾지 못했어요'}</span>`)}
+  return top('점검 결과', icb('back', '새로 점검', 'data-a="new"'), '<button class="tx" data-a="save">저장</button>') + `${numPic(F.length ? 'review' : 'tidy', `<span>${esc(doc ? doc.name : L[0].replace(/^#+\s*/, '') || '새 규칙')}</span><b class="big">${F.length}</b><span>${F.length ? '확인할 것' : '문제를 찾지 못했어요'}</span>`)}
 <div class="work ${S.showDoc ? 'doc-on' : ''}"><div class="left"><section class="card"><div class="kv3">${LV.map(([l, t], i) => `<button data-lv="${l}" aria-pressed="${S.level === l}"><span><i class="dot ${cls[l]}"></i>${t}</span><b>${n[i]}</b></button>`).join('')}</div>${bar(F, S.total)}${did ? `<small class="at">${did}가지 처리함</small>` : ''}</section>
 <button class="btn only-s" data-a="doc">${S.showDoc ? '찾은 문제 보기' : '규칙 글 보기'}</button>
 <div class="lists">${kinds.map(k => { const G = shown.filter(f => f.id === k), c = cls[G[0].level]; return `<section class="card"><div class="hd">${tile(k, c)}<span>${Core.RULES[k][0]}</span><em>${G.length}곳</em></div>${G.map(f => one(f, L, f.key === sel)).join('')}</section>`; }).join('') || `<section class="card empty">${tile('cmd', 'n')}<h2>${F.length ? '이 종류는 없어요' : '이제 변환하면 됩니다'}</h2>${F.length ? '<button class="btn" data-lv="">전체 보기</button>' : '<p>규칙 내용이 맞는지는 직접 확인하세요.</p>'}</section>`}</div>
@@ -78,9 +78,9 @@ check: () => {
 },
 
 convert: () => {
-  if (!S.text.trim()) return top('변환') + `<div class="card empty">${pic('empty', 800)}<h2>변환할 규칙이 없어요</h2><p>먼저 규칙을 점검하거나 서랍에서 여세요.</p><button class="btn pri" data-go="check">규칙 점검하기</button></div>`;
+  if (!S.text.trim()) return top('변환') + `<div class="card empty">${pic('laptop', 800)}<h2>변환할 규칙이 없어요</h2><p>먼저 규칙을 점검하거나 저장한 규칙을 여세요.</p><button class="btn pri" data-go="check">규칙 점검하기</button></div>`;
   const out = Core.convert(S.text, S.tools), f = out.find(o => o.id === S.file) || out[0], must = by(finds())[0];
-  return top('변환', icb('back', '점검 결과로', 'data-go="check"')) + numPic('binders', `<span>만들 파일</span><b class="big">${out.length}</b>`) + `${must ? `<section class="card" style="margin-bottom:14px">${link(tile('conflict', 'm'), `꼭 고칠 것이 ${must}가지 남았어요`, '고치고 변환하는 것이 좋습니다', 'data-go="check"')}</section>` : ''}
+  return top('변환', icb('back', '점검 결과로', 'data-go="check"')) + numPic('tools', `<span>만들 파일</span><b class="big">${out.length}</b>`) + `${must ? `<section class="card" style="margin-bottom:14px">${link(tile('conflict', 'm'), `꼭 고칠 것이 ${must}가지 남았어요`, '고치고 변환하는 것이 좋습니다', 'data-go="check"')}</section>` : ''}
 <div class="cols"><section class="card"><h2>쓰는 도구</h2>${Core.TOOLS.map(t => `<label class="sw"><span><b>${t.name}</b><small>${t.id === 'cursor' && S.tools.includes('agents') ? 'AGENTS.md를 그대로 읽어요' : t.path}</small></span><input type="checkbox" role="switch" data-tool="${t.id}" ${S.tools.includes(t.id) ? 'checked' : ''}></label>`).join('')}</section>
 <section class="card stack">${f ? `<div class="tabs">${out.map(o => `<button data-file="${o.id}" aria-pressed="${o.id === f.id}">${o.path.split('/').pop()}</button>`).join('')}</div><p><b>${f.path}</b><small>${f.tip}</small></p><pre tabindex="0">${esc(f.body)}</pre><button class="btn pri" data-a="down">모두 내려받기</button><button class="btn" data-a="copy">이 파일 복사하기</button>` : '<p>도구를 하나 이상 고르세요.</p>'}</section></div>`;
 },
@@ -142,7 +142,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { const d = e.target.dataset; if (d.tool) { S.tools = Core.TOOLS.map(t => t.id).filter(i => i === d.tool ? e.target.checked : S.tools.includes(i)); if (e.target.checked) S.file = d.tool; draw(); $(`#main [data-tool=${d.tool}]`).focus(); } if (d.off) S.off[d.off] = !e.target.checked; });
 document.addEventListener('input', e => { const i = e.target.id; if (i === 't-check') { S.text = e.target.value; S.done = false; S.docId = null; } if (i === 't-raw') S.text = e.target.value; });
-$('#saveForm').addEventListener('submit', () => { const n = $('#saveName').value.trim() || '새 규칙', now = new Date(), at = `${now.getMonth() + 1}월 ${now.getDate()}일`; change('서랍에 저장했습니다', () => { let d = S.docs.find(x => x.id === S.docId); if (d) { d.name = n; d.v.unshift({ at, t: S.text }); S.docs = [d, ...S.docs.filter(x => x !== d)]; } else { d = { id: Date.now(), name: n, v: [{ at, t: S.text }] }; S.docs.unshift(d); S.docId = d.id; } }); });
+$('#saveForm').addEventListener('submit', () => { const n = $('#saveName').value.trim() || '새 규칙', now = new Date(), at = `${now.getMonth() + 1}월 ${now.getDate()}일`; change('저장했습니다', () => { let d = S.docs.find(x => x.id === S.docId); if (d) { d.name = n; d.v.unshift({ at, t: S.text }); S.docs = [d, ...S.docs.filter(x => x !== d)]; } else { d = { id: Date.now(), name: n, v: [{ at, t: S.text }] }; S.docs.unshift(d); S.docId = d.id; } }); });
 addEventListener('hashchange', () => { const p = location.hash.slice(1); if (V[p] && p !== S.page) go(p); });
 const start = d => { if (d && d.docs) S = { ...S, ...d }; else if (V[location.hash.slice(1)]) S.page = location.hash.slice(1); draw(); };
 window.claude?.hot?.snapshot(() => S);
