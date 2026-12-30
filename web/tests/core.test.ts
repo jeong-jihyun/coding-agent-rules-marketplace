@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
-import { check, convert, mask } from '../lib/core';
+import { convert as conv } from '../lib/convert';
+import { check, mask } from '../lib/core';
+const convert = (t: string, ids: string[]) => conv(t, ids).out;
 import { SAMPLE } from '../lib/sample';
 const ids = (t: string) => check(t).map(f => f.id);
 test('예시 규칙에서 7가지를 찾는다', () => expect(ids(SAMPLE).sort()).toEqual(['cmd', 'conflict', 'dup', 'empty', 'secret', 'vague', 'vague']));

@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Fill } from '@/components/icons';
 import { Bar, by, LV, Pic } from '@/components/ui';
-import { check, HINT, lineCount, RULES, TOOLS, type RuleId } from '@/lib/core';
+import { check, HINT, lineCount, RULES, type RuleId } from '@/lib/core';
+import { TOOLS } from '@/lib/convert';
 import { SAMPLE } from '@/lib/sample';
 import { day, get, open, reset, set, useStore } from '@/lib/store';
 

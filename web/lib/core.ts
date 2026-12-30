@@ -5,7 +5,6 @@ export type RuleId = 'secret' | 'conflict' | 'size' | 'dup' | 'vague' | 'empty' 
 export type Off = Partial<Record<RuleId, boolean>>;
 export type Fix = 'mask' | 'pick' | 'del' | 'edit' | 'append' | 'word' | 'name' | 'open';
 export type Finding = { key: string; id: RuleId; title: string; level: Level; why: string; lines: number[]; fix?: Fix; kinds?: { k: string; lines: number[] }[]; word?: [string, string] };
-export type Tool = { id: string; name: string; path: string; tip: string };
 
 const NEG = /(말 ?것|마세요|말아|마라|금지|않는다|않습니다|않기|안 된다|안 됩니다|\bdon't\b|\bdo not\b|\bnever\b|\bavoid\b|\bmust not\b)/i;
 /* 확인할 수 없는 말. 코드나 예를 함께 적은 줄은 이미 구체적이므로 넘어간다 */
@@ -95,22 +94,6 @@ export function check(text: string, off: Off = {}, kind: Kind = 'rule'): Finding
   return out.sort((a, b) => rank[a.level] - rank[b.level] || (a.lines[0] ?? 1e9) - (b.lines[0] ?? 1e9));
 }
 export const mask = (t: string) => SECRET.reduce((s, [n, re]) => s.replace(new RegExp(re.source, 'gi'), m => n === '비밀번호' ? m.replace(/([:=]\s*).*/, '$1[환경 변수로 관리]') : n === '접속 비밀번호' ? m.replace(/:[^:@]*@$/, ':[환경 변수로 관리]@') : '[환경 변수로 관리]'), t);
-export const TOOLS: Tool[] = [
-  { id: 'agents', name: 'Codex 등 공통', path: 'AGENTS.md', tip: '저장소 맨 위에 둡니다. 여러 도구가 함께 읽는 기본 파일입니다.' },
-  { id: 'claude', name: 'Claude Code', path: 'CLAUDE.md', tip: '저장소 맨 위에 둡니다.' },
-  { id: 'cursor', name: 'Cursor', path: '.cursor/rules/main.mdc', tip: '.cursor/rules 폴더에 둡니다.' },
-  { id: 'copilot', name: 'GitHub Copilot', path: '.github/copilot-instructions.md', tip: '.github 폴더에 둡니다.' },
-  { id: 'gemini', name: 'Gemini CLI', path: 'GEMINI.md', tip: '저장소 맨 위에 둡니다.' }];
-export function convert(text: string, ids: string[]): (Tool & { body: string })[] {
-  const t = text.trim() + '\n';
-  return TOOLS.filter(x => ids.includes(x.id) && !(x.id === 'cursor' && ids.includes('agents'))).map(x => {
-    let body = t, tip = x.tip;
-    if (x.id === 'claude' && ids.includes('agents')) { body = '@AGENTS.md\n'; tip = '한 줄로 AGENTS.md를 불러옵니다. 앞으로 AGENTS.md만 고치면 됩니다.'; }
-    if (x.id === 'cursor') body = '---\ndescription: 프로젝트 공통 규칙\nalwaysApply: true\n---\n\n' + t;
-    return { ...x, body, tip };
-  });
-}
-
 export const HINT: Record<RuleId, string> = { secret: '키, 토큰, 비밀번호, 접속 주소', conflict: '도구, 들여쓰기, 따옴표, 언어, 하라와 하지 마라', size: '200줄 또는 32KiB 초과', dup: '두 번 적힌 같은 내용', vague: '“적절히”, “깔끔하게” 같은 말', empty: '아래가 빈 제목', cmd: '테스트, 빌드 명령이 없음', typo: '“됬다”, “몇일” 같은 말', skill: 'SKILL.md의 이름과 설명' };
 
 /* 버튼 한 번으로 고치는 방법. 결과 화면과 편집기가 함께 쓴다 */
@@ -124,8 +107,6 @@ export function fixes(text: string, f: Finding): { name: string; msg: string; te
   if (f.fix === 'name') { const n = slug(front(text)?.name ?? ''); return [{ name: `“${n}”로 바꾸기`, msg: '이름을 바꿨습니다', text: setFront(text, 'name', n) }]; }
   return [];
 }
-/* 스킬은 도구마다 두는 폴더만 다르고 내용은 같다 */
-export const SKILL_DIRS: [string, string][] = [['Claude Code', '.claude/skills'], ['Codex 등 공통', '.agents/skills']];
 
 /* 고를 필요 없이 한 가지로만 고칠 수 있는 문제 */
 export const auto = (text: string, F: Finding[]) => F.filter(f => f.id !== 'conflict' && fixes(text, f).length === 1);
