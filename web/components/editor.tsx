@@ -60,6 +60,6 @@ export default function Editor({ ref, text, F, spell, at }: { ref: Ref<EditorHan
   }, [F, at]);
   useEffect(() => { view.current?.dispatch({ effects: sp.current.reconfigure(spelling(spell)) }); }, [spell]);
   useImperativeHandle(ref, () => ({ jump: i => { const v = view.current; if (!v) return; const l = v.state.doc.line(Math.min(i + 1, v.state.doc.lines)); v.dispatch({ selection: { anchor: l.from, head: l.to }, effects: EditorView.scrollIntoView(l.from, { y: 'center' }) }); v.focus(); } }));
-  const clean = () => { const n = tidy(get().text); if (n === get().text || !n.trim()) return say('이미 잘 정리되어 있어요'); change('모양을 정리했습니다', { text: n }); };
+  const clean = () => { const n = tidy(get().text); if (n.trimEnd() === get().text.trimEnd()) return say('이미 잘 정리되어 있어요'); change('모양을 정리했습니다', { text: n }); };
   return <><div className="tools" role="toolbar" aria-label="편집 도구"><button className="tx" onClick={clean}>모양 정리</button>{TOOLS.map(([i, n, f]) => <button key={n} className="icb" aria-label={n} title={n} onMouseDown={e => e.preventDefault()} onClick={() => { const v = view.current; if (v) { f(v); v.focus(); } }}><Line i={i} /></button>)}<button className="tx" aria-pressed={spell} onClick={() => { set({ spell: !spell }); say(spell ? '맞춤법 표시를 껐습니다' : '맞춤법 표시를 켰습니다'); }}>맞춤법 {spell ? '켬' : '끔'}</button></div><div className="cmw" ref={box} /></>;
 }
