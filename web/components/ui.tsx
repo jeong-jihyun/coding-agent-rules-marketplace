@@ -4,7 +4,8 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Finding, Level } from '@/lib/core';
 import { diff, hunks } from '@/lib/diff';
 import { useAccount } from '@/lib/account';
-import { nameOf, save, say, useStore } from '@/lib/store';
+import { addFiles, nameOf, save, say, useStore } from '@/lib/store';
+import { readFiles, type Up } from '@/lib/upload';
 import { local } from '@/lib/sync';
 import { Line, type LineIcon } from './icons';
 
@@ -36,17 +37,20 @@ export function Diff({ from, to, same, label }: { from: string; to: string; same
   return <><div className="ro"><h2>달라진 줄</h2><small>지운 줄 {n('-')} · 넣은 줄 {n('+')}</small></div>
     {H.length ? <div className="doc df" tabIndex={0} role="region" aria-label={label}>{H.map((r, i) => r ? <div key={i} className={`ln ${r.k === '-' ? 'del' : r.k === '+' ? 'add' : ''}`}><i>{r.a}</i><b aria-label={r.k === '-' ? '지움' : r.k === '+' ? '넣음' : undefined}>{r.k}</b><span>{r.t || ' '}</span></div> : <div key={i} className="gap" aria-hidden="true">⋯</div>)}</div> : <p className="at">{same}</p>}</>;
 }
-/* 파일 고르기. 1MB보다 작은 글 파일만 받는다 */
-export function useFile(done: (t: string, name: string) => void) {
-  const ref = useRef<HTMLInputElement>(null);
-  const input = <input ref={ref} type="file" accept=".md,.mdc,.txt,text/plain,text/markdown" hidden onChange={async e => {
-    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-    if (f.size > 1_000_000) return say('1MB보다 작은 글 파일을 골라 주세요');
-    const t = await f.text(); if (t.includes('\u0000')) return say('글 파일이 아니에요. .md나 .txt를 골라 주세요');
-    if (!t.trim()) return say('빈 파일이에요'); done(t, f.name);
-  }} />;
-  return { input, pick: () => ref.current?.click() };
+/* 파일 올리기. 폰에서 .md나 .mdc가 흐리게 나와 못 고르는 일이 없게 종류를 막지 않고, 고른 뒤에 확인한다.
+   한 개면 one으로 넘기고, 여러 개나 zip이면 내 규칙에 바로 저장한다 */
+export function useFiles(one: (u: Up) => void, saved: (ids: string[]) => void) {
+  const ref = useRef<HTMLInputElement>(null), dlg = useRef<HTMLDialogElement>(null), [got, setGot] = useState<{ ok: Up[]; bad: number }>({ ok: [], bad: 0 }), n = got.ok.filter(u => u.on !== false).length;
+  const keep = (ok: Up[], bad: number) => { const ids = addFiles(ok, bad); if (ids.length) saved(ids); };
+  const take = async (list: FileList | null) => { const files = [...list ?? []]; if (!files.length) return; const { ok, bad } = await readFiles(files); if (ok.some(u => u.zip)) { setGot({ ok, bad: bad.length }); dlg.current?.showModal(); return; } if (ok.length === 1 && !bad.length) return one(ok[0]); keep(ok, bad.length); };
+  const input = <><input ref={ref} type="file" multiple hidden aria-label="파일 올리기" onChange={e => { const x = e.target; void take(x.files).then(() => { x.value = ''; }); }} />
+    <dialog ref={dlg} className="fa" aria-labelledby="up"><form method="dialog" onSubmit={() => keep(got.ok.filter(u => u.on !== false), got.bad)}><h2 id="up">압축파일에서 {got.ok.length}개를 찾았어요</h2><p>내 규칙에 넣을 파일을 고르세요.</p><button type="button" className="tx" onClick={() => setGot({ ...got, ok: got.ok.map(u => ({ ...u, on: n < got.ok.length })) })}>{n < got.ok.length ? '모두 고르기' : '모두 빼기'}</button>
+      <div className="fl">{got.ok.map((u, i) => <label key={i}><input type="checkbox" checked={u.on !== false} onChange={e => setGot({ ...got, ok: got.ok.map((x, j) => j === i ? { ...x, on: e.target.checked } : x) })} /><span><b>{u.name.split('/').pop()}</b><small className="path">{u.name.includes('/') ? u.name.slice(0, u.name.lastIndexOf('/')) : ''}</small></span></label>)}</div>
+      <button className="btn pri" disabled={!n}>{n}개 저장하기</button><button type="button" className="btn txt" onClick={() => dlg.current?.close()}>닫기</button></form></dialog></>;
+  return { input, take, pick: () => ref.current?.click() };
 }
+/* 복사해 둔 글을 가져온다. 브라우저가 막으면 직접 붙여넣는 방법을 알려 준다 */
+export async function clip(): Promise<string> { try { const t = await navigator.clipboard.readText(); if (!t.trim()) say('복사해 둔 글이 없어요'); return t.trim() ? t : ''; } catch { say('브라우저가 막았어요. 글 칸을 길게 눌러(PC는 Ctrl+V) 붙여넣으세요'); return ''; } }
 
 /* 저장 버튼과 이름을 묻는 창 */
 export function SaveButton() {

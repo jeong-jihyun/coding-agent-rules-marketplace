@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { FixAll, Lists } from '@/components/lists';
 import Link from 'next/link';
 import { Line, Tile } from '@/components/icons';
-import { Bar, by, cls, Dot, IconLink, LV, NumPic, SaveButton, Top, useFile } from '@/components/ui';
+import { Bar, by, cls, Dot, IconLink, LV, NumPic, SaveButton, Top, clip, useFiles } from '@/components/ui';
 import type { Level } from '@/lib/core';
 import { SAMPLE } from '@/lib/sample';
 import { findings, nameOf, open, reset, resume, say, set, useStore, when, type State } from '@/lib/store';
@@ -12,12 +12,12 @@ import { findings, nameOf, open, reset, resume, say, set, useStore, when, type S
 export function CheckView() { const s = useStore(); return s.done ? <Result s={s} /> : <Input s={s} />; }
 
 function Input({ s }: { s: State }) {
-  const go = useRouter(), file = useFile((t, n) => open(t, null, n));
+  const go = useRouter(), file = useFiles(u => open(u.text, null, u.name), () => go.push('/'));
   return <><Top title="규칙 점검" left={<IconLink i="back" label="내 규칙으로" href="/" />} />
     <div className="cols"><form className="card stack" onSubmit={e => { e.preventDefault(); if (!s.text.trim()) return say('규칙 글을 먼저 넣어 주세요'); open(s.text); scrollTo(0, 0); }}>
-      <label htmlFor="text"><b>규칙 붙여넣기</b></label><textarea id="text" rows={11} placeholder="CLAUDE.md, AGENTS.md, SKILL.md 내용" value={s.text} onChange={e => set({ text: e.target.value })} spellCheck={false} /><button className="btn pri">점검하기</button></form>
+      <div className="ro mid"><label htmlFor="text"><b>규칙 붙여넣기</b></label><button type="button" className="tx" onClick={async () => { const t = await clip(); if (t) set({ text: s.text.trim() ? `${s.text.trimEnd()}\n${t}` : t }); }}>붙여넣기</button></div><textarea id="text" rows={11} placeholder="CLAUDE.md, AGENTS.md, SKILL.md 내용" value={s.text} onChange={e => set({ text: e.target.value })} spellCheck={false} /><button className="btn pri">점검하기</button></form>
       <div className="stack">{s.lost && <section className="card"><button className="lk" onClick={() => { resume(); scrollTo(0, 0); }}><Tile i="dup" c="l" /><span><b>쓰던 글 이어 쓰기</b><small className="cut">{s.lost.text.trim().split('\n')[0].replace(/^#+\s*/, '')}</small><small>{when(s.lost.at)}에 저장하지 않고 닫음</small></span><Line i="next" /></button><button className="btn txt" onClick={() => { const { lost } = s; set({ lost: null }); say('쓰던 글을 지웠습니다', () => set({ lost })); }}>쓰던 글 지우기</button></section>}
-      <section className="card"><button className="lk" onClick={() => open(SAMPLE)}><Tile i="vague" c="l" /><span><b>예시로 해 보기</b><small>문제가 섞인 규칙을 넣어 드려요</small></span><Line i="next" /></button><button className="lk" onClick={file.pick}><Tile i="doc" c="n" /><span><b>파일 열기</b><small>.md, .mdc, .txt</small></span><Line i="next" /></button><button className="lk" onClick={() => go.push('/edit')}><Tile i="skill" c="n" /><span><b>편집기로 쓰기</b><small>규칙이나 스킬을 처음부터 써요</small></span><Line i="next" /></button>{file.input}</section></div></div></>;
+      <section className="card"><button className="lk" onClick={() => open(SAMPLE)}><Tile i="vague" c="l" /><span><b>예시로 해 보기</b><small>문제가 섞인 규칙을 넣어 드려요</small></span><Line i="next" /></button><button className="lk" onClick={file.pick}><Tile i="doc" c="n" /><span><b>파일 올리기</b><small>.md, .mdc, .txt, zip. 여러 개도 됩니다</small></span><Line i="next" /></button><button className="lk" onClick={() => go.push('/edit')}><Tile i="skill" c="n" /><span><b>편집기로 쓰기</b><small>규칙이나 스킬을 처음부터 써요</small></span><Line i="next" /></button>{file.input}</section></div></div></>;
 }
 
 function Result({ s }: { s: State }) {

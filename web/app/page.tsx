@@ -2,12 +2,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Fill } from '@/components/icons';
-import { Dots, Pic } from '@/components/ui';
+import { Fill, Line } from '@/components/icons';
+import { clip, Dots, Pic, useFiles } from '@/components/ui';
 import { check, HINT, lineCount, RULES, type Finding, type Off, type RuleId } from '@/lib/core';
 import { TOOLS } from '@/lib/convert';
 import { CATS, SAMPLE } from '@/lib/sample';
-import { day, get, open, reset, set, useStore, type Doc } from '@/lib/store';
+import { addFiles, day, get, open, reset, set, useStore, type Doc } from '@/lib/store';
 
 /* 같은 글을 다시 점검하지 않게 결과를 기억한다 */
 const memo = new WeakMap<object, { off: object; F: Finding[] }>();
@@ -18,6 +18,8 @@ export default function Home() {
   const key = q.trim().toLowerCase(), all = s.docs.filter(d => (!cat || (cat === 'mine' ? !d.sample : d.cat === cat)) && (!key || `${d.name}\n${d.v[0].t}`.toLowerCase().includes(key))), list = all.slice(0, n);
   const line = (d: Doc) => key && !d.name.toLowerCase().includes(key) ? d.v[0].t.split('\n').find(x => x.toLowerCase().includes(key))?.trim() : '';
   const tabs = ([['', '전체'], ['mine', '내가 저장한 것'], ...CATS] as [string, string][]).map(([k, t]) => [k, t, s.docs.filter(d => !k || (k === 'mine' ? !d.sample : d.cat === k)).length] as const);
+  const file = useFiles(u => { const [id] = addFiles([u], 0); if (id) go.push(`/rules/${id}`); }, () => { setCat('mine'); setQ(''); setN(FIRST); }), [over, setOver] = useState(false);
+  const paste = async () => { const t = await clip(); if (t) { open(t); go.push('/check'); } };
   const sample = () => { open(SAMPLE); go.push('/check'); }, fresh = () => { reset(); go.push('/check'); };
   const pick = (id: string) => { set({ tools: [...new Set([...get().tools, id])], file: id }); go.push('/convert'); };
   const steps: [string, string, string, string, () => void][] = [
@@ -27,7 +29,8 @@ export default function Home() {
   return <>
     <section id="hero"><img src="/img/rk-cover.webp" alt="한 줄이 주황색으로 표시된 노트북이 놓인 밝은 책상" fetchPriority="high" /><div className="in"><h1>AI 코딩 규칙,<br />어긋난 곳부터 찾아요</h1><p>겹치거나 어긋난 지시를 찾아 고치고, 쓰는 도구에 맞는 파일로 바꿉니다.</p><button className="btn pri" onClick={fresh}>규칙 점검하기</button></div></section>
     <main>
-      <section className="sec"><div className="st"><h2>내 규칙</h2><button className="tx" onClick={fresh}>새로 점검</button></div>
+      <section className={`sec ${over ? 'over' : ''}`} onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }} onDrop={e => { setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); void file.take(e.dataTransfer.files); } }}><div className="st"><h2>내 규칙</h2><button className="tx" onClick={fresh}>새로 점검</button></div>
+        <div className="two up"><button className="btn" onClick={file.pick}><Line i="up" />파일 올리기</button><button className="btn" onClick={() => void paste()}><Line i="paste" />붙여넣기</button></div><p className="hint"><small>예전에 만든 규칙 파일을 여러 개나 압축파일(zip)로 한 번에 올릴 수 있어요.</small></p>{file.input}
         <input type="text" className="find" enterKeyHint="search" aria-label="내 규칙 찾기" placeholder="이름이나 내용으로 찾기" value={q} onChange={e => { setQ(e.target.value); setN(FIRST); }} />
         <div className="cats" role="group" aria-label="종류">{tabs.map(([k, t, c]) => <button key={k} aria-pressed={cat === k} onClick={() => { setCat(k); setN(FIRST); }}>{t} <small>{c}</small></button>)}</div>
         {!list.length && <p role="status">{key ? `‘${q.trim()}’이 들어간 규칙이 없어요.` : cat === 'mine' ? '아직 저장한 규칙이 없어요. 기본 규칙을 열어 저장하거나 새로 점검해 보세요.' : '이 종류의 규칙이 없어요.'}</p>}

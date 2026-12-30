@@ -5,6 +5,7 @@ import { check, type Off } from './core';
 import { front, kindOf, type Kind } from './front';
 import { SAMPLE, SAMPLE_DOCS } from './sample';
 import { merge } from './backup';
+import type { Up } from './upload';
 
 export type Version = { at: string; t: string };
 export type Doc = { id: string; name: string; sample?: boolean; cat?: string; src?: string; kind?: Kind; globs?: string; stem?: string; v: Version[] };
@@ -117,6 +118,15 @@ export function files(s: State) {
 }
 export const day = (at: string) => at ? new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) + ' 저장' : '기본 규칙';
 export const when = (at: string) => at ? new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '기본 규칙';
-export const nameOf = (s: State) => s.docs.find(d => d.id === s.docId)?.name ?? ((s.kind === 'skill' && front(s.text)?.name) || (front(s.text)?.body ?? s.text).trimStart().split('\n')[0].replace(/^(#+|[-*+]|\d+[.)])\s*/, '').slice(0, 40) || (s.kind === 'skill' ? '새 스킬' : '새 규칙'));
+const title = (text: string, kind: Kind, file = '') => (kind === 'skill' && front(text)?.name) || (front(text)?.body ?? text).trimStart().split('\n')[0].replace(/^(#+|[-*+]|\d+[.)])\s*/, '').slice(0, 40).trim() || file.split('/').pop()?.slice(0, 40) || (kind === 'skill' ? '새 스킬' : '새 규칙');
+export const nameOf = (s: State) => s.docs.find(d => d.id === s.docId)?.name ?? title(s.text, s.kind);
+/* 올린 파일을 내 규칙에 저장한다. 똑같은 글이 이미 있으면 건너뛴다 */
+export function addFiles(ups: Up[], bad: number): string[] {
+  const at = new Date().toISOString(), had = new Set(state.docs.filter(d => !d.sample).map(d => d.v[0].t)), docs: Doc[] = []; let same = 0;
+  for (const { name, text } of ups) { if (had.has(text)) { same++; continue; } had.add(text); const kind = kindOf(text, name); docs.push({ id: crypto.randomUUID(), name: title(text, kind, name), kind, globs: kind === 'skill' ? '' : scopeOf(text), stem: '', v: [{ at, t: text }] }); }
+  const skip = [same && `이미 있는 ${same}개`, bad && `읽을 수 없는 ${bad}개`].filter(Boolean).join(', ');
+  if (docs.length) change(`${docs.length}개를 올렸습니다${skip ? ` (${skip} 제외)` : ''}`, { docs: [...docs, ...state.docs] }); else say(same ? '이미 올린 파일입니다' : '읽을 수 있는 규칙 파일이 없어요. .md, .mdc, .txt나 zip을 골라 주세요');
+  return docs.map(d => d.id);
+}
 /* 고친 기록을 비우고 지금 글을 처음 글로 삼는다. 비밀 값까지 지우는 것이라 되돌리기를 주지 않는다 */
 export function clear() { set({ base: state.text, hist: [] }); say('기록을 비웠습니다'); }
