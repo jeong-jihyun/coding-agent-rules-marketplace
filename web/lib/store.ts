@@ -57,4 +57,4 @@ export function save(name: string) {
 export const files = (s: State): { id: string; path: string; tip: string; body: string; dir?: string }[] => s.kind === 'skill'
   ? [{ id: 'skill', path: 'SKILL.md', tip: '스킬 이름과 같은 폴더를 만들어 안에 둡니다.', body: s.text.trim() + '\n', dir: front(s.text)?.name || '스킬-이름' }] : convert(s.text, s.tools);
 export const day = (at: string) => at ? new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) + ' 저장' : '예시 규칙';
-export const nameOf = (s: State) => s.docs.find(d => d.id === s.docId)?.name ?? ((s.kind === 'skill' && front(s.text)?.name) || (front(s.text)?.body ?? s.text).trimStart().split('\n')[0].replace(/^#+\s*/, '').slice(0, 40) || (s.kind === 'skill' ? '새 스킬' : '새 규칙'));
+export const nameOf = (s: State) => s.docs.find(d => d.id === s.docId)?.name ?? ((s.kind === 'skill' && front(s.text)?.name) || (front(s.text)?.body ?? s.text).trimStart().split('\n')[0].replace(/^(#+|[-*+]|\d+[.)])\s*/, '').slice(0, 40) || (s.kind === 'skill' ? '새 스킬' : '새 규칙'));
