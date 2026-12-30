@@ -1,0 +1,32 @@
+'use client';
+import Link from 'next/link';
+import { useRef, type ReactNode } from 'react';
+import type { Finding, Level } from '@/lib/core';
+import { say } from '@/lib/store';
+import { Line, type LineIcon } from './icons';
+
+export const LV: [Level, string, 'm' | 'l' | 'n'][] = [['must', '꼭 고치기', 'm'], ['look', '살펴보기', 'l'], ['note', '참고', 'n']];
+export const cls = (l: Level) => LV.find(x => x[0] === l)![2];
+export const by = (F: Finding[]) => LV.map(([l]) => F.filter(f => f.level === l).length);
+
+export function Bar({ F, total = 0 }: { F: Finding[]; total?: number }) {
+  const n = by(F), t = Math.max(total, F.length, 1);
+  return <span className="bar" role="img" aria-label={`${LV.map(([, x], i) => `${x} ${n[i]}`).join(', ')}, 처리함 ${t - F.length}`}>{n.map((x, i) => x ? <i key={i} className={LV[i][2]} style={{ width: `${x / t * 100}%` }} /> : null)}</span>;
+}
+/* 미리 줄여 둔 webp라 next/image 변환(무료 한도)을 쓰지 않는다 */
+export const Pic = ({ k, eager }: { k: string; eager?: boolean }) => <img src={`/img/rk-${k}.webp`} alt="" width={1000} height={750} loading={eager ? 'eager' : 'lazy'} />;
+export const NumPic = ({ k, children }: { k: string; children: ReactNode }) => <div className="num np"><Pic k={k} eager /><div>{children}</div></div>;
+export const Top = ({ title, left, right }: { title: string; left?: ReactNode; right?: ReactNode }) => <div className="top3">{left ?? <span />}<h1>{title}</h1>{right ?? <span />}</div>;
+export const IconLink = ({ i, label, href }: { i: LineIcon; label: string; href: string }) => <Link className="icb" aria-label={label} href={href}><Line i={i} /></Link>;
+
+/* 파일 고르기. 1MB보다 작은 글 파일만 받는다 */
+export function useFile(done: (t: string) => void) {
+  const ref = useRef<HTMLInputElement>(null);
+  const input = <input ref={ref} type="file" accept=".md,.mdc,.txt,text/plain,text/markdown" hidden onChange={async e => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 1_000_000) return say('1MB보다 작은 글 파일을 골라 주세요');
+    const t = await f.text(); if (t.includes('\u0000')) return say('글 파일이 아니에요. .md나 .txt를 골라 주세요');
+    if (!t.trim()) return say('빈 파일이에요'); done(t);
+  }} />;
+  return { input, pick: () => ref.current?.click() };
+}

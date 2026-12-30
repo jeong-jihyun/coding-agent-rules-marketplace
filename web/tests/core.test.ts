@@ -1,0 +1,10 @@
+import { expect, test } from 'vitest';
+import { check, convert, mask } from '../lib/core';
+import { SAMPLE } from '../lib/sample';
+const ids = (t: string) => check(t).map(f => f.id);
+test('예시 규칙에서 7가지를 찾는다', () => expect(ids(SAMPLE).sort()).toEqual(['cmd', 'conflict', 'dup', 'empty', 'secret', 'vague', 'vague']));
+test('금지 문장은 충돌로 보지 않는다', () => expect(ids('- pnpm을 쓴다\n- npm은 쓰지 말 것\n- `pnpm test`')).not.toContain('conflict'));
+test('비밀 값을 지우면 다시 걸리지 않는다', () => { const t = mask('- 키: sk-test-EXAMPLE1234567890abcd'); expect(t).not.toContain('EXAMPLE'); expect(ids(t)).not.toContain('secret'); });
+test('200줄을 넘으면 알린다', () => { expect(ids('- 가\n'.repeat(199) + '- 나')).not.toContain('size'); expect(ids('- 가\n'.repeat(200) + '- 나')).toContain('size'); });
+test('AGENTS.md가 있으면 CLAUDE.md는 불러오기 한 줄, Cursor는 따로 만들지 않는다', () => { const o = convert('# 가', ['agents', 'claude', 'cursor']); expect(o.map(f => f.id)).toEqual(['agents', 'claude']); expect(o[1].body).toBe('@AGENTS.md\n'); });
+test('Cursor만 고르면 머리글을 붙인다', () => expect(convert('# 가', ['cursor'])[0].body).toMatch(/^---\ndescription: .+\nalwaysApply: true\n---\n\n# 가\n$/));
