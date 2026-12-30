@@ -7,17 +7,29 @@ export type Fix = 'mask' | 'pick' | 'del' | 'edit' | 'append' | 'word' | 'name' 
 export type Finding = { key: string; id: RuleId; title: string; level: Level; why: string; lines: number[]; fix?: Fix; kinds?: { k: string; lines: number[] }[]; word?: [string, string] };
 export type Tool = { id: string; name: string; path: string; tip: string };
 
-const NEG = /(말 것|마세요|말아|금지|않는다|않습니다|안 된다|don't|do not|never|avoid)/i;
-const VAGUE = ['적절히','적절하게','적절한','깔끔하게','깔끔한','가능하면','가급적','되도록','최대한','좋은 코드','알아서','properly','clean code','as needed','if possible','best practices'];
+const NEG = /(말 ?것|마세요|말아|마라|금지|않는다|않습니다|않기|안 된다|안 됩니다|\bdon't\b|\bdo not\b|\bnever\b|\bavoid\b|\bmust not\b)/i;
+/* 확인할 수 없는 말. 코드나 예를 함께 적은 줄은 이미 구체적이므로 넘어간다 */
+const VAGUE = [/적절(히|하게|한)/, /깔끔(하게|한)/, /(?<!불)가능하면/, /가급적/, /(?<![이가] )(?<=^|[\s,])되도록(?=\s)/, /최대한/, /좋은 코드/, /알아서/, /잘 (처리|작성|정리|관리)/,
+  /\bclean(, \w+,?)?( and \w+)? code\b/i, /\b(follow|use|apply)( the)?( \w+)? best practices\b/i, /\b(properly|appropriately|as appropriate|when appropriate)\b/i, /\bif possible\b/i, /\bbe (helpful|careful|accurate|concise)\b/i];
+const HOLD = /^['"]?(my|your|test|example|sample|change|password|passwd|secret|token|dummy|fake|x{3}|\*|\.{3}|todo|process\.|os\.|env)/i;
 const SECRET: [string, RegExp][] = [
-  ['API 키', /\b(sk|pk|rk)[-_][A-Za-z0-9_-]{16,}/], ['GitHub 토큰', /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/],
-  ['AWS 키', /\bAKIA[0-9A-Z]{16}\b/], ['개인 키', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ['비밀번호', /(password|passwd|비밀번호|secret|token)\s*[:=]\s*[^\s`'"<\[{$]{6,}/i],
+  ['API 키', /\b(sk|pk|rk)[-_](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{16,}/], ['GitHub 토큰', /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/],
+  ['AWS 키', /\bAKIA[0-9A-Z]{16}\b/], ['구글 키', /\bAIza[A-Za-z0-9_-]{35}/], ['슬랙 토큰', /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/], ['로그인 토큰', /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*/],
+  ['개인 키', /-----BEGIN [A-Z ]*PRIVATE KEY-----/], ['접속 비밀번호', /\b[a-z][a-z0-9+]*:\/\/[^\s:/@]+:[^\s@/]{3,}@/i],
+  ['비밀번호', /(password|passwd|비밀번호|암호|secret|token|api[-_ ]?key)\s*[:=]\s*['"]?(?=[^\s`'"<\[{$()가-힣]*\d)[^\s`'"<\[{$()가-힣]{6,}/i],
   ['내부 주소', /\b(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(:\d+)?\b/]];
-const GROUPS: [string, [string, RegExp][]][] = [
-  ['패키지 도구', [['pnpm',/\bpnpm\b/i],['npm',/\bnpm\b/i],['yarn',/\byarn\b/i],['bun',/\bbun\b/i]]],
-  ['들여쓰기', [['공백 2칸',/(공백|스페이스|space)s?\s*2|2\s*(칸|spaces?)/i],['공백 4칸',/(공백|스페이스|space)s?\s*4|4\s*(칸|spaces?)/i],['탭',/탭(으로|을| 문자)|\btabs?\b/i]]],
-  ['주석 언어', [['한국어',/주석.*(한국어|한글)|(한국어|한글).*주석/],['영어',/주석.*영어|영어.*주석/]]]];
+const secretIn = (t: string) => SECRET.find(([n, re]) => { const m = t.match(re); if (!m) return false; if (n === '비밀번호') return !HOLD.test(m[0].replace(/^[^:=]*[:=]\s*/, '')); return n !== '접속 비밀번호' || !HOLD.test(m[0].split(':').at(-1)!); })?.[0];
+/* 이름만 나온 줄(npm 패키지 등)은 빼고, 그 도구로 실행하거나 쓰라고 한 줄만 본다 */
+const pm = (x: string) => new RegExp(`\\b${x}\\s+(install|i|ci|add|remove|run|test|exec|dlx|build|dev|start|lint)\\b|\\b(use|using|prefer|with)\\s+[\`*]*${x}\\b(?![\`*]*\\s+(packages?|modules?|registry|scripts?|workspaces?))|\\b${x}[\`*]*\\s?(으로|로|을|를|만)(?=\\s)`, 'i');
+const LANG = /python|파이썬|java|자바|\bgo\b|rust|\bjs\b|\bts\b|yaml|html|css|sql|kotlin|\.\w{2,4}\b/i;
+/* [이름, 이 줄이 볼 만한 줄인가, 고를 수 있는 것들] */
+const GROUPS: [string, (t: string) => boolean, [string, RegExp][]][] = [
+  ['패키지 도구', t => !/(-g|--global)\b|publish|registry|배포|게시|레지스트리|\bcd\s|\bor\b|또는|이나 /i.test(t), ['pnpm', 'npm', 'yarn', 'bun'].map(x => [x, pm(x)])],
+  ['들여쓰기', t => /들여쓰|indent/i.test(t) && !LANG.test(t), [['공백 2칸',/(공백|스페이스|space)s?\s*2|2\s*(칸|spaces?)|two spaces/i],['공백 4칸',/(공백|스페이스|space)s?\s*4|4\s*(칸|spaces?)|four spaces/i],['탭',/탭|\btabs?\b/i]]],
+  ['따옴표', t => !LANG.test(t) && !/otherwise|그 외|나머지|경우|때는/i.test(t), [['작은따옴표',/작은 ?따옴표|single quotes?/i],['큰따옴표',/큰 ?따옴표|double quotes?/i]]],
+  ...(['주석', '커밋', '답변'] as const).map((w, i): [string, (t: string) => boolean, [string, RegExp][]] => [w + ' 언어', t => [/주석|\bcomments?\b/i, /커밋|\bcommit/i, /답변|응답|대답|\b(respond|reply|answer)\b/i][i].test(t), [['한국어', /한국어|한글|\bin korean\b/i], ['영어', /영어|영문|\bin english\b/i]]])];
+/* 뜻이 하나로 정해지는 틀린 말만 둔다 */
+const TYPO: [RegExp, string][] = [[/됬/,'됐'],[/되요/,'돼요'],[/되서/,'돼서'],[/않된/,'안 된'],[/않되/,'안 되'],[/몇일/,'며칠'],[/(?<!지)금새/,'금세'],[/역활/,'역할'],[/할께/,'할게'],[/왠만/,'웬만'],[/웬지/,'왠지'],[/오랫만/,'오랜만'],[/있슴/,'있음'],[/없슴/,'없음'],[/어의없/,'어이없'],[/일일히/,'일일이'],[/깨끗히/,'깨끗이'],[/희안/,'희한'],[/설겆이/,'설거지'],[/([할될쓸볼갈올을])수 ?(있|없)/,'$1 수 $2']];
 export const RULES: Record<RuleId, [string, Level, string]> = {
   secret:['비밀 정보','must','규칙 파일은 저장소에 함께 올라갑니다. 값은 지우고 이름만 남기세요.'],
   conflict:['서로 다른 지시','must','두 지시가 다르면 AI가 아무 쪽이나 고를 수 있습니다. 고르지 않은 쪽의 줄은 지워집니다.'],
@@ -28,19 +40,28 @@ export const RULES: Record<RuleId, [string, Level, string]> = {
   cmd:['실행 방법 없음','note','테스트나 빌드 명령을 적어 두면 AI가 스스로 확인할 수 있습니다.'],
   typo:['맞춤법','note','자주 틀리는 말입니다.'],
   skill:['스킬 머리글','must','']};
-/* 뜻이 하나로 정해지는 틀린 말만 둔다 */
-const TYPO: [RegExp, string][] = [[/됬/,'됐'],[/되요/,'돼요'],[/되서/,'돼서'],[/않된/,'안 된'],[/않되/,'안 되'],[/몇일/,'며칠'],[/(?<!지)금새/,'금세'],[/역활/,'역할'],[/할께/,'할게'],[/왠만/,'웬만'],[/웬지/,'왠지'],[/오랫만/,'오랜만'],[/있슴/,'있음'],[/없슴/,'없음'],[/어의없/,'어이없'],[/일일히/,'일일이'],[/깨끗히/,'깨끗이'],[/희안/,'희한'],[/설겆이/,'설거지'],[/([할될쓸볼갈올을])수 ?(있|없)/,'$1 수 $2']];
 const norm = (s: string) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
-const grams = (s: string) => { const n = norm(s), g = new Set<string>(); for (let i = 0; i < n.length - 1; i++) g.add(n.slice(i, i + 2)); return g; };
-const same = (a: Set<string>, b: Set<string>) => { let k = 0; a.forEach(x => b.has(x) && k++); return 2 * k / (a.size + b.size); };
+const STOP = new Set('a an the to of in on for and or is are be with when it this that you your as at by from 것 수 때 등 및 한다 합니다 하세요 반드시 항상 꼭 말 않는다 않습니다 금지 not do dont never avoid always must should'.split(' '));
+/* 문장을 낱말로 나눈다. 조사와 어미를 떼고, 경로·명령·숫자는 따로 모은다 */
+function words(t: string) {
+  const w = new Set<string>(), code = new Set<string>();
+  for (const x of t.toLowerCase().replace(/don't/g, 'dont').match(/[a-z0-9_./$@:#<>=-]+|[가-힣]+/g) ?? []) {
+    if (/[가-힣]/.test(x)) { const k = x.replace(/(합니다|한다|하세요|하기|하지|할|해야|된다|됩니다)$/, '').replace(/(에서는|에서|으로|에게|은|는|이|가|을|를|에|의|로|와|과|도|만|지)$/, m => x.length > m.length + 1 ? '' : m); if (k && !STOP.has(k)) w.add(k); continue; }
+    const k = x.replace(/^[.:#<>=-]+|[.:#<>=-]+$/g, ''); if (!k || STOP.has(k)) continue;
+    if (/[\d_/$@=]|\w[.:]\w/.test(k)) code.add(k); w.add(k);
+  }
+  (t.match(/`[^`]+`/g) ?? []).forEach(x => code.add(x.slice(1, -1).toLowerCase())); return { w, code };
+}
+const alike = (a: ReturnType<typeof words>, b: ReturnType<typeof words>) => { if (a.code.size !== b.code.size || [...a.code].some(x => !b.code.has(x))) return 0; let k = 0; a.w.forEach(x => b.w.has(x) && k++); return 2 * k / (a.w.size + b.w.size); };
+export const lineCount = (t: string) => t.replace(/\n+$/, '').split('\n').length;
 export function check(text: string, off: Off = {}, kind: Kind = 'rule'): Finding[] {
-  const L = text.split('\n'), out: Finding[] = []; let fence = false; const fm = front(text), top = fm?.end ?? 0, seen: Record<string, number> = {};
+  const L = text.split('\n'), N = lineCount(text), out: Finding[] = []; let fence = false; const fm = front(text), top = fm?.end ?? 0, seen: Record<string, number> = {};
   const info = L.map((t, i) => { const m = /^\s*(```|~~~)/.test(t); if (m) fence = !fence; return { i, t, code: fence || m || i < top, head: !fence && !m && i >= top && /^#{1,6}\s/.test(t), blank: !t.trim() }; });
   const add = (id: RuleId, lines: number[], extra: Partial<Finding> = {}) => { if (!off[id]) { const [title, level, why] = RULES[id]; const k = id + ':' + (lines.length ? '' : extra.title ?? '') + lines.map(n => norm(L[n] || '')).join('|'), c = seen[k] = (seen[k] ?? 0) + 1; out.push({ key: k + (c > 1 ? '#' + c : ''), id, title, level, why, lines, ...extra }); } };
-  info.forEach(o => { for (const [name, re] of SECRET) if (re.test(o.t)) { add('secret', [o.i], { title: name + '로 보이는 값', fix: 'mask' }); break; } });
+  info.forEach(o => { const n = secretIn(o.t); if (n) add('secret', [o.i], { title: n + '로 보이는 값', fix: 'mask', ...(n === '내부 주소' && { level: 'look' as Level }) }); });
   const body = info.filter(o => !o.code && !o.head && !o.blank);
-  for (const [name, opts] of GROUPS) {
-    const found: [number, string][] = []; info.filter(o => !o.head && !o.blank && !NEG.test(o.t)).forEach(o => { const h = opts.filter(([, re]) => re.test(o.t)); if (h.length === 1) found.push([o.i, h[0][0]]); });
+  for (const [name, fit, opts] of GROUPS) {
+    const found: [number, string][] = []; info.filter(o => !o.head && !o.blank && o.i >= top && !NEG.test(o.t) && fit(o.t)).forEach(o => { const h = opts.filter(([, re]) => re.test(o.t)); if (h.length === 1) found.push([o.i, h[0][0]]); });
     const kinds = [...new Set(found.map(f => f[1]))];
     if (kinds.length > 1) add('conflict', kinds.map(k => found.find(f => f[1] === k)![0]), { title: name + ' 지시가 서로 달라요', fix: 'pick', kinds: kinds.map(k => ({ k, lines: found.filter(f => f[1] === k).map(f => f[0]) })) });
   }
@@ -56,21 +77,24 @@ export function check(text: string, off: Off = {}, kind: Kind = 'rule'): Finding
       else if (d.length > 1024) bad([b], `설명이 ${d.length}자예요`, '1,024자까지 쓸 수 있습니다.');
       else if (d.length < 20) bad([b], '설명이 너무 짧아요', '무엇을 하는지와 언제 쓰는지를 함께 적어야 AI가 알맞은 때에 씁니다.', 'open', 'look');
     }
-    if (L.length > 500) bad([], `${L.length}줄로 너무 길어요`, '공식 기준은 500줄 미만을 권합니다. 자세한 내용은 다른 파일로 나누세요.', 'open', 'look');
+    if (N > 500) bad([], `${N}줄로 너무 길어요`, '공식 기준은 500줄 미만을 권합니다. 자세한 내용은 다른 파일로 나누세요.', 'open', 'look');
   }
-  if (kind === 'rule' && L.length > 200) add('size', [], { title: `${L.length}줄로 너무 길어요`, why: 'Claude Code 공식 문서는 200줄 이하를 권합니다. 길수록 덜 지켜집니다.' });
+  if (kind === 'rule' && N > 200) add('size', [], { title: `${N}줄로 너무 길어요`, why: 'Claude Code 공식 문서는 200줄 이하를 권합니다. 길수록 덜 지켜집니다.' });
   const bytes = new TextEncoder().encode(text).length;
   if (kind === 'rule' && bytes > 32768) add('size', [], { title: 'Codex가 뒷부분을 읽지 못할 수 있어요', level: 'must', why: 'Codex는 기본으로 규칙 파일을 합쳐 32KiB까지만 읽습니다.' });
-  const G = body.filter(o => norm(o.t).length >= 8).slice(0, 1500).map(o => [o.i, grams(o.t)] as const), used = new Set<number>();
-  G.forEach(([i, a], x) => { for (let y = x + 1; y < G.length; y++) { const [j, b] = G[y]; if (!used.has(j) && NEG.test(L[i]) === NEG.test(L[j]) && same(a, b) >= .68 && !out.some(f => f.id === 'conflict' && f.lines.includes(i) && f.lines.includes(j))) { used.add(j); add('dup', [i, j], { fix: 'del' }); } } });
-  body.forEach(o => { const w = VAGUE.find(v => o.t.toLowerCase().includes(v)); if (w) add('vague', [o.i], { title: `모호한 표현: “${w}”`, fix: 'edit' }); });
+  /* 표, 주석, 짧은 줄은 비교하지 않는다. 경로나 명령이 다르면 다른 지시다 */
+  const G = body.filter(o => !/^\s*(\||<!--)/.test(o.t)).slice(0, 1500).map(o => ({ i: o.i, neg: NEG.test(o.t), ...words(o.t) })).filter(o => o.w.size >= 3), used = new Set<number>();
+  G.forEach((a, x) => { for (let y = x + 1; y < G.length; y++) { const b = G[y]; if (used.has(b.i) || Math.min(a.w.size, b.w.size) / Math.max(a.w.size, b.w.size) < .55 || alike(a, b) < .75 || out.some(f => f.id === 'conflict' && f.lines.includes(a.i) && f.lines.includes(b.i))) continue; used.add(b.i);
+    if (a.neg === b.neg) add('dup', [a.i, b.i], { fix: 'del' });
+    else add('conflict', [a.i, b.i], { title: '하라는 말과 하지 말라는 말이 함께 있어요', fix: 'pick', kinds: [a, b].map(v => ({ k: `${v.i + 1}번 줄`, lines: [v.i] })) }); } });
+  body.forEach(o => { if (o.t.length > 160 || /`|\(|예:|e\.g\.|: /.test(o.t.replace(/^\s*[-*+]\s+\*\*[^*]+\*\*:?/, ''))) return; const w = VAGUE.map(v => o.t.match(v)?.[0].trim()).find(Boolean); if (w) add('vague', [o.i], { title: `모호한 표현: “${w}”`, fix: 'edit' }); });
   info.filter(o => !o.code).forEach(o => { const t = o.t.replace(/`[^`]*`/g, x => ' '.repeat(x.length)); for (const [re, to] of TYPO) { const m = t.match(re); if (m) { const good = m[0].replace(re, to); add('typo', [o.i], { title: `“${m[0]}” → “${good}”`, fix: 'word', word: [m[0], good] }); break; } } });
   info.forEach((o, k) => { if (!o.head) return; const n = info.slice(k + 1).find(v => !v.blank), d = (s: string) => s.match(/^#+/)![0].length; if (!n || (n.head && d(n.t) <= d(o.t))) add('empty', [o.i], { fix: 'del' }); });
-  if (kind === 'rule' && text.trim() && !/(test|테스트|build|빌드|lint|린트)[^\n]*`|`[^`\n]*(test|build|lint)/i.test(text)) add('cmd', [], { fix: 'append' });
+  if (kind === 'rule' && text.trim() && !/(test|테스트|build|빌드|lint|린트)[^\n]*`|`[^`\n]*(test|build|lint)|^\s*\$?\s*(pnpm|npm|yarn|bun|npx|make|cargo|go|pytest|uv|dotnet|mvn|\.?\/?gradlew?)\b[^\n]*(test|build|lint|check|$)/im.test(text)) add('cmd', [], { fix: 'append' });
   const rank: Record<Level, number> = { must: 0, look: 1, note: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level] || (a.lines[0] ?? 1e9) - (b.lines[0] ?? 1e9));
 }
-export const mask = (t: string) => SECRET.reduce((s, [n, re]) => s.replace(new RegExp(re.source, 'gi'), m => n === '비밀번호' ? m.split(/[:=]/)[0] + '= [환경 변수로 관리]' : '[환경 변수로 관리]'), t);
+export const mask = (t: string) => SECRET.reduce((s, [n, re]) => s.replace(new RegExp(re.source, 'gi'), m => n === '비밀번호' ? m.replace(/([:=]\s*).*/, '$1[환경 변수로 관리]') : n === '접속 비밀번호' ? m.replace(/:[^:@]*@$/, ':[환경 변수로 관리]@') : '[환경 변수로 관리]'), t);
 export const TOOLS: Tool[] = [
   { id: 'agents', name: 'Codex 등 공통', path: 'AGENTS.md', tip: '저장소 맨 위에 둡니다. 여러 도구가 함께 읽는 기본 파일입니다.' },
   { id: 'claude', name: 'Claude Code', path: 'CLAUDE.md', tip: '저장소 맨 위에 둡니다.' },
@@ -87,7 +111,7 @@ export function convert(text: string, ids: string[]): (Tool & { body: string })[
   });
 }
 
-export const HINT: Record<RuleId, string> = { secret: '키, 토큰, 비밀번호, 내부 주소', conflict: 'pnpm과 npm처럼 어긋난 지시', size: '200줄 또는 32KiB 초과', dup: '두 번 적힌 같은 내용', vague: '“적절히”, “깔끔하게” 같은 말', empty: '아래가 빈 제목', cmd: '테스트, 빌드 명령이 없음', typo: '“됬다”, “몇일” 같은 말', skill: 'SKILL.md의 이름과 설명' };
+export const HINT: Record<RuleId, string> = { secret: '키, 토큰, 비밀번호, 접속 주소', conflict: '도구, 들여쓰기, 따옴표, 언어, 하라와 하지 마라', size: '200줄 또는 32KiB 초과', dup: '두 번 적힌 같은 내용', vague: '“적절히”, “깔끔하게” 같은 말', empty: '아래가 빈 제목', cmd: '테스트, 빌드 명령이 없음', typo: '“됬다”, “몇일” 같은 말', skill: 'SKILL.md의 이름과 설명' };
 
 /* 버튼 한 번으로 고치는 방법. 결과 화면과 편집기가 함께 쓴다 */
 export function fixes(text: string, f: Finding): { name: string; msg: string; text: string }[] {

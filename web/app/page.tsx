@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Fill } from '@/components/icons';
 import { Bar, by, LV, Pic } from '@/components/ui';
-import { check, HINT, RULES, TOOLS, type RuleId } from '@/lib/core';
+import { check, HINT, lineCount, RULES, TOOLS, type RuleId } from '@/lib/core';
 import { SAMPLE } from '@/lib/sample';
 import { day, get, open, reset, set, useStore } from '@/lib/store';
 
@@ -22,7 +22,7 @@ export default function Home() {
       <section className="sec"><div className="st"><h2>내 규칙</h2>{s.docs.length > 3 ? <button className="tx" onClick={() => setAll(!all)}>{all ? '접기' : '모두 보기'}</button> : <button className="tx" onClick={fresh}>새로 점검</button>}</div>
         <div className="grid3">{(all ? s.docs : s.docs.slice(0, 3)).map(d => { const F = check(d.v[0].t, s.off, d.kind), n = by(F); return <Link key={d.id} className="pc" href={`/rules/${d.id}`}>
           <span className="ph0"><Pic k={F.length ? 'rule' : 'done'} /><em className={F.length ? 'm' : 'g'}>{F.length ? `확인할 것 ${F.length}` : '문제 없음'}</em></span>
-          <b>{d.name}{d.sample && <> <i className="demo">예시</i></>}{d.kind === 'skill' && <> <i className="demo">스킬</i></>}</b><small>{F.length ? LV.map(([, t], i) => n[i] ? `${t} ${n[i]}` : '').filter(Boolean).join(' · ') : '바로 쓸 수 있어요'}</small><small>{day(d.v[0].at)} · {d.v[0].t.split('\n').length}줄</small>{F.length > 0 && <Bar F={F} />}</Link>; })}
+          <b>{d.name}{d.sample && <> <i className="demo">예시</i></>}{d.kind === 'skill' && <> <i className="demo">스킬</i></>}</b><small>{F.length ? LV.map(([, t], i) => n[i] ? `${t} ${n[i]}` : '').filter(Boolean).join(' · ') : '바로 쓸 수 있어요'}</small><small>{day(d.v[0].at)} · {lineCount(d.v[0].t)}줄</small>{F.length > 0 && <Bar F={F} />}</Link>; })}
           {s.docs.length < 3 && <button className="pc" onClick={fresh}><span className="ph0"><Pic k="empty" /></span><b>새 규칙 점검하기</b><small>CLAUDE.md나 AGENTS.md를 붙여넣으세요</small></button>}</div></section>
       <section className="sec"><div className="st"><h2>이렇게 씁니다</h2><button className="tx" onClick={sample}>예시로 해 보기</button></div>
         <div className="grid3 rows">{steps.map(([k, t, b, d, f]) => <button key={k} className="pc" onClick={f}><span className="ph0"><Pic k={k} /></span><span className="tb"><small className="cat">{t}</small><b>{b}</b><small>{d}</small></span></button>)}</div></section>
