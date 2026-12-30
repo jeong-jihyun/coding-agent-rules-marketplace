@@ -13,10 +13,9 @@ const fi = {
  cmd: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2 4v2l2.500 2L6 14v2l5-3.200v-1.600zm6 6.500V16h6v-1.500z" fill-rule="evenodd"/>', doc: '<path d="M7 2h7l6 6v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm2 9v1.800h7V11zm0 4v1.800h7V15z" fill-rule="evenodd"/>' };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ic[k]}</svg>`, tile = (k, c) => `<span class="tile ${c}"><svg class="fill" viewBox="0 0 24 24" aria-hidden="true">${fi[k]}</svg></span>`;
 const TABS = [['drawer', '내 규칙'], ['check', '점검'], ['convert', '변환'], ['setup', '설정']];
-/* 사진: Unsplash 무료 라이선스. 원본 주소를 그대로 불러온다 */
-const PH = { review: '1763568258338-94886e7533ab', tidy: '1488998427799-e3362cec87c3', laptop: '1533740566848-5f7d3e04e3d7', tools: '1580894894513-541e068a3e2b', dark: '1537432376769-00f5c2f4c8d2', lamp: '1634711853733-9bff20b2639d' };
-const pic = (k, w, c = '') => `<img class="${c}" src="https://images.unsplash.com/photo-${PH[k]}?auto=format&fit=crop&w=${w}&q=70" alt="">`;
-const numPic = (k, body) => `<div class="num np">${pic(k, 640)}<div>${body}</div></div>`, COVERS = ['dark', 'laptop', 'lamp', 'tidy'];
+/* 사진: ChatGPT로 만든 그림. img 폴더에 둔다 */
+const pic = (k, c = '') => `<img class="${c}" src="img/rk-${k}.webp" alt="">`;
+const numPic = (k, body) => `<div class="num np">${pic(k)}<div>${body}</div></div>`;
 const SAMPLE = `# 쇼핑몰 프로젝트 규칙
 
 ## 기본
@@ -42,7 +41,7 @@ const SAMPLE = `# 쇼핑몰 프로젝트 규칙
 
 ## 배포`;
 const old = SAMPLE.replace(/\n- 결제 시험 키.*/, '').replace(/\n\n## 배포$/, '');
-let S = { page: 'drawer', text: '', done: false, skip: [], total: 0, level: '', raw: false, sel: '', showDoc: false, tools: ['agents', 'claude'], file: 'agents', off: {}, user: '', docId: null, open: null,
+let S = { page: 'drawer', all: false, demo: true, text: '', done: false, skip: [], total: 0, level: '', raw: false, sel: '', showDoc: false, tools: ['agents', 'claude'], file: 'agents', off: {}, user: '', docId: null, open: null,
   docs: [{ id: 2, name: '사내 API 규칙', v: [{ at: '12월 26일', t: old }, { at: '12월 20일', t: old.split('\n').slice(0, 12).join('\n') }] }, { id: 1, name: '블로그 글쓰기 규칙', v: [{ at: '12월 28일', t: '# 블로그 규칙\n\n- 글은 한국어로 쓴다.\n- 제목은 30자 이하로 쓴다.\n- 올리기 전에 `npm run build`로 확인한다.' }] }] };
 let undo = null, hit = [], editing = '';
 const finds = () => Core.check(S.text, S.off).filter(f => !S.skip.includes(f.key));
@@ -54,14 +53,17 @@ const icb = (i, label, attr) => `<button class="icb" aria-label="${label}" ${att
 const link = (i, t, sub, attr) => `<button class="lk" ${attr}>${i}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>${svg('next')}</button>`;
 const gauge = (v, max) => { const r = 100, len = Math.PI * r, p = Math.min(v / max, 1); return `<div class="gauge"><svg viewBox="0 0 240 132" role="img" aria-label="${v}줄, 권장 ${max}줄 이하"><path class="g0" d="M20 120a100 100 0 0 1 200 0"/><path class="g1" d="M20 120a100 100 0 0 1 200 0" stroke-dasharray="${Math.max(p * len, 1)} ${len}"/></svg><div><b class="big">${v}</b><span>줄</span></div><p><span>0</span><span>권장 ${max}줄 이하</span></p></div>`; };
 
+const HINT = { secret: '키, 토큰, 비밀번호, 내부 주소', conflict: 'pnpm과 npm처럼 어긋난 지시', size: '200줄 또는 32KiB 초과', dup: '두 번 적힌 같은 내용', vague: '“적절히”, “깔끔하게” 같은 말', empty: '아래가 빈 제목', cmd: '테스트, 빌드 명령이 없음' };
 const V = {
 drawer: () => {
   const d = S.docs.find(x => x.id === S.open);
   if (d) { const n = d.v[0].t.split('\n').length; return top(esc(d.name), icb('back', '내 규칙으로', 'data-a="back"')) + `<div class="cols"><div class="stack"><section class="card">${gauge(n, 200)}</section><button class="btn pri" data-ver="0">점검하고 고치기</button><button class="btn txt" data-a="del">규칙 지우기</button></div><section class="card"><h2>저장 기록</h2>${d.v.map((v, i) => { const F = Core.check(v.t, S.off); return `<button class="mrow" data-ver="${i}"><span class="ro"><b>${v.at}${i ? '' : ' · 최신'}</b><b>${F.length ? F.length + '가지' : '문제 없음'}</b></span>${bar(F, F.length || 1)}<small>${v.t.split('\n').length}줄</small></button>`; }).join('')}</section></div>`; }
-  if (!S.docs.length) return top('내 규칙', '', icb('plus', '새 규칙 점검', 'data-a="new"')) + `<div class="card empty">${pic('laptop', 800)}<h2>저장한 규칙이 없어요</h2><button class="btn pri" data-a="new">규칙 점검하기</button></div>`;
-  const all = S.docs.map(x => Core.check(x.v[0].t, S.off)), F = all.flat(), ok = all.filter(x => !x.length).length;
-  return top('내 규칙', '', icb('plus', '새 규칙 점검', 'data-a="new"')) + `<section class="card kv"><div><span>확인할 것</span><b>${F.length}가지</b></div><div><span>저장한 규칙</span><b>${S.docs.length}개</b></div><div><span>문제 없는 규칙</span><b>${ok}개</b></div>${bar(F, F.length || 1)}</section>
-<div class="cards">${S.docs.map((x, i) => { const n = by(all[i]), c = all[i].length; return `<section class="card">${pic(COVERS[(x.id - 2 + 400) % 4 | 0] || 'tidy', 800, 'cov')}<button class="hd" data-doc="${x.id}">${tile('doc', c ? 'm' : 'n')}<span>${esc(x.name)}</span><em>${c ? c + '가지' : '문제 없음'}</em></button>${LV.map(([, t], k) => n[k] ? `<div class="mrow"><span class="ro"><b>${t}</b><b>${n[k]}</b></span><div class="bar thin"><i class="${'mln'[k]}" style="width:${n[k] / c * 100}%"></i></div></div>` : '').join('')}<small class="at">${x.v[0].at} 저장</small></section>`; }).join('')}</div>${S.user ? '' : `<section class="card">${link(tile('secret', 'l'), '폰과 PC에서 이어 쓰기', '로그인하면 저장한 규칙이 따라옵니다', 'data-a="login"')}</section>`}`;
+  const all = S.docs.map(x => Core.check(x.v[0].t, S.off)), shown = S.all ? S.docs : S.docs.slice(0, 3);
+  const steps = [['check', '점검', '겹치거나 어긋난 곳을 찾아요', '줄 번호와 이유를 함께 보여 줍니다', 'data-a="sample"'], ['done', '고치기', '버튼 한 번으로 고쳐요', '잘못 눌러도 되돌릴 수 있습니다', 'data-a="new"'], ['convert', '변환', '도구에 맞는 파일로 바꿔요', 'Claude Code, Codex, Cursor 등 5가지', 'data-go="convert"']];
+  return `<section class="sec"><div class="st"><h2>내 규칙${S.demo ? ' <i class="demo">예시</i>' : ''}</h2>${S.docs.length > 3 ? `<button class="tx" data-a="all">${S.all ? '접기' : '모두 보기'}</button>` : '<button class="tx" data-a="new">새로 점검</button>'}</div>${S.docs.length ? `<div class="grid3">${shown.map(x => { const F = all[S.docs.indexOf(x)], n = by(F); return `<button class="pc" data-doc="${x.id}"><span class="ph0">${pic(F.length ? 'rule' : 'done')}<em class="${F.length ? 'm' : 'g'}">${F.length ? `확인할 것 ${F.length}` : '문제 없음'}</em></span><b>${esc(x.name)}</b><small>${F.length ? LV.map(([, t], i) => n[i] ? `${t} ${n[i]}` : '').filter(Boolean).join(' · ') : '바로 쓸 수 있어요'}</small><small>${x.v[0].at} 저장 · ${x.v[0].t.split('\n').length}줄</small>${F.length ? bar(F, F.length) : ''}</button>`; }).join('')}${S.docs.length < 3 ? `<button class="pc" data-a="new"><span class="ph0">${pic('empty')}</span><b>새 규칙 점검하기</b><small>CLAUDE.md나 AGENTS.md를 붙여넣으세요</small></button>` : ''}</div>` : `<div class="empty">${pic('empty')}<h3>저장한 규칙이 없어요</h3><button class="btn pri" data-a="new">규칙 점검하기</button></div>`}</section>
+<section class="sec"><div class="st"><h2>이렇게 씁니다</h2><button class="tx" data-a="sample">예시로 해 보기</button></div><div class="grid3 rows">${steps.map(([k, t, b, d, at]) => `<button class="pc" ${at}><span class="ph0">${pic(k)}</span><span class="tb"><small class="cat">${t}</small><b>${b}</b><small>${d}</small></span></button>`).join('')}</div></section>
+<section class="sec"><div class="st"><h2>이런 것을 찾아요</h2><button class="tx" data-go="setup">기준 바꾸기</button></div><div class="box">${Object.entries(Core.RULES).map(([k, r]) => `<div><svg class="fill" viewBox="0 0 24 24" aria-hidden="true">${fi[k]}</svg><b>${r[0]}</b><small>${HINT[k]}</small></div>`).join('')}<div><svg class="fill" viewBox="0 0 24 24" aria-hidden="true">${fi.doc}</svg><b>기기 안에서 점검</b><small>글을 밖으로 보내지 않아요</small></div></div></section>
+<section class="sec"><div class="st"><h2>만들 수 있는 파일</h2></div><div class="chips">${Core.TOOLS.map(t => `<button data-pick="${t.id}">${t.path.split('/').pop()}</button>`).join('')}</div></section>`;
 },
 
 check: () => {
@@ -69,7 +71,7 @@ check: () => {
   const F = finds(), n = by(F), shown = S.level ? F.filter(f => f.level === S.level) : F, L = S.text.split('\n'), mark = {}, doc = S.docs.find(d => d.id === S.docId);
   [...F].reverse().forEach(f => f.lines.forEach(i => mark[i] = cls[f.level]));
   const kinds = [...new Set(shown.map(f => f.id))], sel = shown.some(f => f.key === S.sel) ? S.sel : shown[0]?.key, did = Math.max(S.total - F.length, 0);
-  return top('점검 결과', icb('back', '새로 점검', 'data-a="new"'), '<button class="tx" data-a="save">저장</button>') + `${numPic(F.length ? 'review' : 'tidy', `<span>${esc(doc ? doc.name : L[0].replace(/^#+\s*/, '') || '새 규칙')}</span><b class="big">${F.length}</b><span>${F.length ? '확인할 것' : '문제를 찾지 못했어요'}</span>`)}
+  return top('점검 결과', icb('back', '새로 점검', 'data-a="new"'), '<button class="tx" data-a="save">저장</button>') + `${numPic(F.length ? 'check' : 'done', `<span>${esc(doc ? doc.name : L[0].replace(/^#+\s*/, '') || '새 규칙')}</span><b class="big">${F.length}</b><span>${F.length ? '확인할 것' : '문제를 찾지 못했어요'}</span>`)}
 <div class="work ${S.showDoc ? 'doc-on' : ''}"><div class="left"><section class="card"><div class="kv3">${LV.map(([l, t], i) => `<button data-lv="${l}" aria-pressed="${S.level === l}"><span><i class="dot ${cls[l]}"></i>${t}</span><b>${n[i]}</b></button>`).join('')}</div>${bar(F, S.total)}${did ? `<small class="at">${did}가지 처리함</small>` : ''}</section>
 <button class="btn only-s" data-a="doc">${S.showDoc ? '찾은 문제 보기' : '규칙 글 보기'}</button>
 <div class="lists">${kinds.map(k => { const G = shown.filter(f => f.id === k), c = cls[G[0].level]; return `<section class="card"><div class="hd">${tile(k, c)}<span>${Core.RULES[k][0]}</span><em>${G.length}곳</em></div>${G.map(f => one(f, L, f.key === sel)).join('')}</section>`; }).join('') || `<section class="card empty">${tile('cmd', 'n')}<h2>${F.length ? '이 종류는 없어요' : '이제 변환하면 됩니다'}</h2>${F.length ? '<button class="btn" data-lv="">전체 보기</button>' : '<p>규칙 내용이 맞는지는 직접 확인하세요.</p>'}</section>`}</div>
@@ -78,15 +80,15 @@ check: () => {
 },
 
 convert: () => {
-  if (!S.text.trim()) return top('변환') + `<div class="card empty">${pic('laptop', 800)}<h2>변환할 규칙이 없어요</h2><p>먼저 규칙을 점검하거나 저장한 규칙을 여세요.</p><button class="btn pri" data-go="check">규칙 점검하기</button></div>`;
+  if (!S.text.trim()) return top('변환') + `<div class="card empty">${pic('empty')}<h2>변환할 규칙이 없어요</h2><p>먼저 규칙을 점검하거나 저장한 규칙을 여세요.</p><button class="btn pri" data-go="check">규칙 점검하기</button></div>`;
   const out = Core.convert(S.text, S.tools), f = out.find(o => o.id === S.file) || out[0], must = by(finds())[0];
-  return top('변환', icb('back', '점검 결과로', 'data-go="check"')) + numPic('tools', `<span>만들 파일</span><b class="big">${out.length}</b>`) + `${must ? `<section class="card" style="margin-bottom:14px">${link(tile('conflict', 'm'), `꼭 고칠 것이 ${must}가지 남았어요`, '고치고 변환하는 것이 좋습니다', 'data-go="check"')}</section>` : ''}
+  return top('변환', icb('back', '점검 결과로', 'data-go="check"')) + numPic('convert', `<span>만들 파일</span><b class="big">${out.length}</b>`) + `${must ? `<section class="card" style="margin-bottom:14px">${link(tile('conflict', 'm'), `꼭 고칠 것이 ${must}가지 남았어요`, '고치고 변환하는 것이 좋습니다', 'data-go="check"')}</section>` : ''}
 <div class="cols"><section class="card"><h2>쓰는 도구</h2>${Core.TOOLS.map(t => `<label class="sw"><span><b>${t.name}</b><small>${t.id === 'cursor' && S.tools.includes('agents') ? 'AGENTS.md를 그대로 읽어요' : t.path}</small></span><input type="checkbox" role="switch" data-tool="${t.id}" ${S.tools.includes(t.id) ? 'checked' : ''}></label>`).join('')}</section>
 <section class="card stack">${f ? `<div class="tabs">${out.map(o => `<button data-file="${o.id}" aria-pressed="${o.id === f.id}">${o.path.split('/').pop()}</button>`).join('')}</div><p><b>${f.path}</b><small>${f.tip}</small></p><pre tabindex="0">${esc(f.body)}</pre><button class="btn pri" data-a="down">모두 내려받기</button><button class="btn" data-a="copy">이 파일 복사하기</button>` : '<p>도구를 하나 이상 고르세요.</p>'}</section></div>`;
 },
 
-setup: () => top('설정') + `<div class="cols"><section class="card"><h2>점검 기준</h2>${Object.entries(Core.RULES).map(([k, r]) => `<label class="sw">${tile(k, cls[r[1]])}<span><b>${r[0]}</b><small>${{ secret: '키, 토큰, 비밀번호, 내부 주소', conflict: 'pnpm과 npm처럼 어긋난 지시', size: '200줄 또는 32KiB 초과', dup: '두 번 적힌 같은 내용', vague: '“적절히”, “깔끔하게” 같은 말', empty: '아래가 빈 제목', cmd: '테스트, 빌드 명령이 없음' }[k]}</small></span><input type="checkbox" role="switch" data-off="${k}" ${S.off[k] ? '' : 'checked'}></label>`).join('')}</section>
-<div class="stack"><section class="card stack"><h2>계정</h2><p>${S.user ? S.user + ' 계정으로 로그인했습니다.' : '로그인하지 않았습니다. 규칙은 이 기기에만 저장됩니다.'}</p><button class="btn ${S.user ? '' : 'pri'}" data-a="${S.user ? 'logout' : 'login'}">${S.user ? '로그아웃' : '로그인'}</button></section><section class="card stack"><h2>알아 두세요</h2><p>정해진 기준으로 글자를 비교합니다. AI를 쓰지 않아 무료이고, 글을 밖으로 보내지 않습니다.</p><p>모든 문제를 찾는다고 보장하지 않으며, 규칙을 고쳐도 AI 결과가 꼭 좋아지는 것은 아닙니다.</p><small>사진: Unsplash</small></section></div></div>` };
+setup: () => top('설정') + `<div class="cols"><section class="card"><h2>점검 기준</h2>${Object.entries(Core.RULES).map(([k, r]) => `<label class="sw">${tile(k, cls[r[1]])}<span><b>${r[0]}</b><small>${HINT[k]}</small></span><input type="checkbox" role="switch" data-off="${k}" ${S.off[k] ? '' : 'checked'}></label>`).join('')}</section>
+<div class="stack"><section class="card stack"><h2>계정</h2><p>${S.user ? S.user + ' 계정으로 로그인했습니다.' : '로그인하지 않았습니다. 규칙은 이 기기에만 저장됩니다.'}</p><button class="btn ${S.user ? '' : 'pri'}" data-a="${S.user ? 'logout' : 'login'}">${S.user ? '로그아웃' : '로그인'}</button></section><section class="card stack"><h2>알아 두세요</h2><p>정해진 기준으로 글자를 비교합니다. AI를 쓰지 않아 무료이고, 글을 밖으로 보내지 않습니다.</p><p>모든 문제를 찾는다고 보장하지 않으며, 규칙을 고쳐도 AI 결과가 꼭 좋아지는 것은 아닙니다.</p></section></div></div>` };
 
 function one(f, L, on) {
   const k = esc(f.key), B = (x, t, more = '', p = 1) => `<button class="btn sm ${p ? 'pri' : ''}" data-fix="${x}" data-k="${k}" ${more}>${t}</button>`, b = [];
@@ -99,7 +101,7 @@ function one(f, L, on) {
 const tabs = p => TABS.map(([k, t]) => `<button data-go="${k}" ${p === k ? 'aria-current="page"' : ''}>${svg(k)}${t}</button>`).join('');
 function draw(up) {
   $('#nav').innerHTML = tabs(S.page); const w = $('#who1'); w.textContent = S.user ? S.user + ' 로그인됨' : '로그인'; w.dataset.a = S.user ? 'none' : 'login';
-  $('#hero').hidden = S.page !== 'drawer' || !!S.open;
+  $('#hero').hidden = S.page !== 'drawer' || !!S.open; $('.site').classList.toggle('off', $('#hero').hidden);
   $('#main').innerHTML = V[S.page](); if (up) scrollTo(0, 0);
 }
 let tm; function toast(m, back) { const t = $('#toast'); undo = back || null; t.innerHTML = `<span>${esc(m)}</span>${back ? '<button data-a="undo">되돌리기</button>' : ''}`; t.style.paddingRight = back ? '' : '18px'; t.classList.add('on'); clearTimeout(tm); tm = setTimeout(() => t.classList.remove('on'), 5000); }
@@ -109,7 +111,7 @@ const load = (t, id = null) => { S.text = t.replace(/\r\n?/g, '\n'); S.docId = i
 const dropLines = a => { const L = S.text.split('\n'); S.text = L.filter((_, i) => !a.includes(i)).join('\n'); };
 const act = {
   run() { const t = $('#t-check').value; if (!t.trim()) return toast('규칙 글을 먼저 넣어 주세요'); load(t); },
-  sample() { load(SAMPLE); }, new() { S.text = ''; S.done = false; S.docId = null; go('check'); },
+  sample() { load(SAMPLE); }, all() { S.all = !S.all; draw(); }, new() { S.text = ''; S.done = false; S.docId = null; go('check'); },
   file() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.md,.mdc,.txt'; i.onchange = async () => { const f = i.files[0]; if (!f) return; if (f.size > 1e6) return toast('1MB보다 작은 글 파일을 골라 주세요'); load(await f.text()); }; i.click(); },
   raw() { if (S.raw) S.text = $('#t-raw').value; S.raw = !S.raw; draw(); }, doc() { S.showDoc = !S.showDoc; draw(); },
   save() { const d = S.docs.find(x => x.id === S.docId); $('#saveName').value = d ? d.name : (S.text.match(/^#\s+(.+)/m)?.[1] || '새 규칙').slice(0, 40); $('#saveNote').textContent = d ? '이전 내용은 저장 기록에 남습니다.' : S.user ? '모든 기기에서 볼 수 있습니다.' : '로그인 전이라 이 기기에만 저장됩니다.'; $('#save').showModal(); },
@@ -136,6 +138,7 @@ document.addEventListener('click', e => {
   if ('lv' in d) { S.level = S.level === d.lv ? '' : d.lv; return draw(); }
   if (d.sel) { S.sel = S.sel === d.sel ? '-' : d.sel; editing = ''; return draw(); }
   if (d.line) { hit = [+d.line]; S.showDoc = true; S.raw = false; const y = scrollY; draw(); const el = $('#l' + d.line), box = el.parentNode; box.scrollTop = el.offsetTop - box.clientHeight / 2; if (matchMedia('(min-width:760px)').matches) scrollTo(0, y); else el.scrollIntoView({ block: 'center' }); return; }
+  if (d.pick) { S.tools = [...new Set([...S.tools, d.pick])]; S.file = d.pick; return go('convert'); }
   if (d.file) { S.file = d.file; return draw(); }
   if (d.doc) { S.open = +d.doc; S.page = 'drawer'; location.hash = 'drawer'; return draw(true); }
   if (d.ver) { const x = S.docs.find(o => o.id === S.open); return load(x.v[+d.ver].t, x.id); }
