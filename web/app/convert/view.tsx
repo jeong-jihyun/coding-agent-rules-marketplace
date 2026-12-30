@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { Line, Tile } from '@/components/icons';
 import { by, IconLink, NumPic, Pic, Top } from '@/components/ui';
-import { TOOLS } from '@/lib/core';
+import { SKILL_DIRS, TOOLS } from '@/lib/core';
 import { files, findings, say, set, useStore } from '@/lib/store';
 
 export function ConvertView() {
@@ -14,6 +14,6 @@ export function ConvertView() {
   return <><Top title="변환" left={<IconLink i="back" label="점검 결과로" href="/check" />} />
     <NumPic k="convert"><span>만들 파일</span><b className="big">{out.length}</b></NumPic>
     {must > 0 && <section className="card" style={{ marginBottom: 14 }}><Link className="lk" href="/check"><Tile i="conflict" c="m" /><span><b>꼭 고칠 것이 {must}가지 남았어요</b><small>고치고 변환하는 것이 좋습니다</small></span><Line i="next" /></Link></section>}
-    <div className="cols"><section className="card"><h2>쓰는 도구</h2>{TOOLS.map(t => <label key={t.id} className="sw"><span><b>{t.name}</b><small>{t.id === 'cursor' && s.tools.includes('agents') ? 'AGENTS.md를 그대로 읽어요' : t.path}</small></span><input type="checkbox" role="switch" checked={s.tools.includes(t.id)} onChange={e => set({ tools: e.target.checked ? [...s.tools, t.id] : s.tools.filter(x => x !== t.id), ...(e.target.checked && { file: t.id }) })} /></label>)}</section>
+    <div className="cols">{s.kind === 'skill' ? <section className="card stack"><h2>두는 곳</h2>{SKILL_DIRS.map(([n, d]) => <p key={d}><b>{n}</b><small>{d}/{f.dir}/SKILL.md</small></p>)}<small>스킬은 도구가 달라도 내용이 같습니다. 폴더 이름은 스킬 이름과 같아야 합니다.</small></section> : <section className="card"><h2>쓰는 도구</h2>{TOOLS.map(t => <label key={t.id} className="sw"><span><b>{t.name}</b><small>{t.id === 'cursor' && s.tools.includes('agents') ? 'AGENTS.md를 그대로 읽어요' : t.path}</small></span><input type="checkbox" role="switch" checked={s.tools.includes(t.id)} onChange={e => set({ tools: e.target.checked ? [...s.tools, t.id] : s.tools.filter(x => x !== t.id), ...(e.target.checked && { file: t.id }) })} /></label>)}</section>}
       <section className="card stack">{f ? <><div className="tabs">{out.map(o => <button key={o.id} aria-pressed={o.id === f.id} onClick={() => set({ file: o.id })}>{o.path.split('/').pop()}</button>)}</div><p><b>{f.path}</b><small>{f.tip}</small></p><pre tabIndex={0}>{f.body}</pre><button className="btn pri" onClick={down}>이 파일 내려받기</button><button className="btn" onClick={copy}>내용 복사하기</button></> : <p>도구를 하나 이상 고르세요.</p>}</section></div></>;
 }

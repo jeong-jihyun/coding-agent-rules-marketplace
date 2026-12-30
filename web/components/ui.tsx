@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { Finding, Level } from '@/lib/core';
-import { say } from '@/lib/store';
+import { nameOf, save, say, useStore } from '@/lib/store';
 import { Line, type LineIcon } from './icons';
 
 export const LV: [Level, string, 'm' | 'l' | 'n'][] = [['must', '꼭 고치기', 'm'], ['look', '살펴보기', 'l'], ['note', '참고', 'n']];
@@ -20,13 +20,20 @@ export const Top = ({ title, left, right }: { title: string; left?: ReactNode; r
 export const IconLink = ({ i, label, href }: { i: LineIcon; label: string; href: string }) => <Link className="icb" aria-label={label} href={href}><Line i={i} /></Link>;
 
 /* 파일 고르기. 1MB보다 작은 글 파일만 받는다 */
-export function useFile(done: (t: string) => void) {
+export function useFile(done: (t: string, name: string) => void) {
   const ref = useRef<HTMLInputElement>(null);
   const input = <input ref={ref} type="file" accept=".md,.mdc,.txt,text/plain,text/markdown" hidden onChange={async e => {
     const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
     if (f.size > 1_000_000) return say('1MB보다 작은 글 파일을 골라 주세요');
     const t = await f.text(); if (t.includes('\u0000')) return say('글 파일이 아니에요. .md나 .txt를 골라 주세요');
-    if (!t.trim()) return say('빈 파일이에요'); done(t);
+    if (!t.trim()) return say('빈 파일이에요'); done(t, f.name);
   }} />;
   return { input, pick: () => ref.current?.click() };
+}
+
+/* 저장 버튼과 이름을 묻는 창 */
+export function SaveButton() {
+  const s = useStore(), dlg = useRef<HTMLDialogElement>(null), [name, setName] = useState(''), doc = s.docs.find(d => d.id === s.docId);
+  return <><button className="tx" onClick={() => { if (!s.text.trim()) return say('저장할 글이 없어요'); setName(nameOf(s)); dlg.current?.showModal(); }}>저장</button>
+    <dialog ref={dlg} aria-labelledby="sv"><form method="dialog" className="stack" onSubmit={() => save(name.trim() || '새 규칙')}><h2 id="sv">{s.kind === 'skill' ? '스킬 저장' : '규칙 저장'}</h2><label>이름<input type="text" maxLength={40} value={name} onChange={e => setName(e.target.value)} style={{ marginTop: 6 }} /></label><small>{doc && !doc.sample ? '이전 내용은 저장 기록에 남습니다.' : '이 기기의 이 브라우저에 저장됩니다.'}</small><button className="btn pri">저장하기</button><button type="button" className="btn txt" onClick={() => dlg.current?.close()}>닫기</button></form></dialog></>;
 }

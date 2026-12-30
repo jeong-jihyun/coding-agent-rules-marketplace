@@ -8,3 +8,26 @@ test('비밀 값을 지우면 다시 걸리지 않는다', () => { const t = mas
 test('200줄을 넘으면 알린다', () => { expect(ids('- 가\n'.repeat(199) + '- 나')).not.toContain('size'); expect(ids('- 가\n'.repeat(200) + '- 나')).toContain('size'); });
 test('AGENTS.md가 있으면 CLAUDE.md는 불러오기 한 줄, Cursor는 따로 만들지 않는다', () => { const o = convert('# 가', ['agents', 'claude', 'cursor']); expect(o.map(f => f.id)).toEqual(['agents', 'claude']); expect(o[1].body).toBe('@AGENTS.md\n'); });
 test('Cursor만 고르면 머리글을 붙인다', () => expect(convert('# 가', ['cursor'])[0].body).toMatch(/^---\ndescription: .+\nalwaysApply: true\n---\n\n# 가\n$/));
+import { front, kindOf, setFront } from '../lib/front';
+import { fixes } from '../lib/core';
+import { tidy } from '../lib/tidy';
+const skill = (t: string) => check(t, {}, 'skill').map(f => f.title);
+const OK = '---\nname: report-summary\ndescription: 회의록을 요약한다. 회의록을 정리해 달라고 할 때 사용한다.\n---\n\n# 요약\n\n- 세 줄로 쓴다.\n';
+test('맞는 스킬은 문제가 없다', () => expect(skill(OK)).toEqual([]));
+test('스킬 이름과 설명을 확인한다', () => {
+  expect(skill('# 요약\n\n- 가')).toContain('이름과 설명이 없어요');
+  expect(skill('---\nname: My Skill\n---\n# 가\n- 나').sort()).toEqual(['스킬 설명이 없어요', '쓸 수 없는 스킬 이름이에요']);
+  expect(skill(OK.replace('report-summary', 'a--b'))).toContain('쓸 수 없는 스킬 이름이에요');
+  expect(skill(setFront(OK, 'description', '가'.repeat(1025)))).toContain('설명이 1025자예요');
+});
+test('콜론 때문에 깨진 머리글을 알리고, 칸에서 고치면 풀린다', () => { const t = OK.replace('요약한다.', '요약: 예: 셋'); expect(skill(t)).toContain('머리글을 읽을 수 없어요'); expect(skill(setFront(t, 'description', '요약: 회의록을 정리해 달라고 할 때 사용한다.'))).toEqual([]); });
+test('머리글의 다른 줄은 그대로 둔다', () => { const t = '---\n# 메모\nname: a\nlicense: MIT\n---\n본문'; const n = setFront(t, 'name', 'b'); expect(n).toBe('---\n# 메모\nname: b\nlicense: MIT\n---\n본문'); expect(front(n)!.name).toBe('b'); });
+test('이름을 버튼으로 고친다', () => { const t = OK.replace('report-summary', 'My Skill!'), f = check(t, {}, 'skill')[0]; expect(front(fixes(t, f)[0].text)!.name).toBe('my-skill'); });
+test('스킬과 규칙을 알아본다', () => { expect(kindOf(OK)).toBe('skill'); expect(kindOf('---\ndescription: 가\nalwaysApply: true\n---\n')).toBe('rule'); expect(kindOf('# 가', 'SKILL.md')).toBe('skill'); expect(kindOf('# 가\n---\nname: x\n---')).toBe('rule'); });
+test('맞춤법을 찾아 고치고 코드는 건드리지 않는다', () => { const t = '- 몇일 안에 `몇일` 확인한다.\n- `npm test`', f = check(t).find(x => x.id === 'typo')!; expect(fixes(t, f)[0].text).toContain('- 며칠 안에 `몇일`'); expect(ids('- `됬다`\n- 필수 있음\n- `npm test`')).not.toContain('typo'); expect(ids('- 할수 있다\n- `npm test`')).toContain('typo'); });
+test('모양을 정리한다', () => {
+  expect(tidy('#제목\n* 가  \n+ 나\n\n\n\n### 작은\n- 다\n### 또\n- 라')).toBe('# 제목\n- 가  \n- 나\n\n## 작은\n- 다\n\n## 또\n- 라\n');
+  const code = '```\n* 그대로\n\n\n#그대로\n```\n'; expect(tidy(code)).toBe(code);
+  expect(tidy('* * *\n**굵게** 글')).toBe('* * *\n**굵게** 글\n');
+  for (const x of [SAMPLE, OK]) expect(tidy(tidy(x))).toBe(tidy(x)); expect(tidy(OK)).toBe(OK);
+});
