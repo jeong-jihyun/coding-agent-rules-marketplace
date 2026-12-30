@@ -1,15 +1,20 @@
 /* 점검과 변환 계산. AI를 쓰지 않고 정해진 기준으로만 판단한다. 화면과 시험이 함께 쓴다. */
 import { front, slug, setFront, type Kind } from './front';
 export type Level = 'must' | 'look' | 'note';
-export type RuleId = 'secret' | 'conflict' | 'size' | 'dup' | 'vague' | 'empty' | 'cmd' | 'typo' | 'skill';
-export type Off = Partial<Record<RuleId, boolean>>;
+export type RuleId = 'secret' | 'conflict' | 'size' | 'dup' | 'vague' | 'empty' | 'cmd' | 'typo' | 'skill' | 'ban';
+/* 점검 기준. 끈 것과, 직접 정한 줄 수(max), 더한 모호한 말(more), 뺀 모호한 말(less), 쓰지 않을 말(no) */
+export type Off = Partial<Record<RuleId, boolean>> & { max?: number; more?: string[]; less?: string[]; no?: string[] };
+export const MAX_LINES = 200;
 export type Fix = 'mask' | 'pick' | 'del' | 'edit' | 'append' | 'word' | 'name' | 'open';
 export type Finding = { key: string; id: RuleId; title: string; level: Level; why: string; lines: number[]; fix?: Fix; kinds?: { k: string; lines: number[] }[]; word?: [string, string] };
 
 const NEG = /(말 ?것|마세요|말아|마라|금지|않는다|않습니다|않기|안 된다|안 됩니다|\bdon't\b|\bdo not\b|\bnever\b|\bavoid\b|\bmust not\b)/i;
 /* 확인할 수 없는 말. 코드나 예를 함께 적은 줄은 이미 구체적이므로 넘어간다 */
-const VAGUE = [/적절(히|하게|한)/, /깔끔(하게|한)/, /(?<!불)가능하면/, /가급적/, /(?<![이가] )(?<=^|[\s,])되도록(?=\s)/, /최대한/, /좋은 코드/, /알아서/, /잘 (처리|작성|정리|관리)/,
-  /\bclean(, \w+,?)?( and \w+)? code\b/i, /\b(follow|use|apply)( the)?( \w+)? best practices\b/i, /\b(properly|appropriately|as appropriate|when appropriate)\b/i, /\bif possible\b/i, /\bbe (helpful|careful|accurate|concise)\b/i];
+const VAGUE: [string, RegExp][] = [['적절히', /적절(히|하게|한)/], ['깔끔하게', /깔끔(하게|한)/], ['가능하면', /(?<!불)가능하면/], ['가급적', /가급적/], ['되도록', /(?<![이가] )(?<=^|[\s,])되도록(?=\s)/], ['최대한', /최대한/], ['좋은 코드', /좋은 코드/], ['알아서', /알아서/], ['잘 처리', /잘 (처리|작성|정리|관리)/],
+  ['clean code', /\bclean(, \w+,?)?( and \w+)? code\b/i], ['follow best practices', /\b(follow|use|apply)( the)?( \w+)? best practices\b/i], ['properly', /\b(properly|appropriately|as appropriate|when appropriate)\b/i], ['if possible', /\bif possible\b/i], ['be careful', /\bbe (helpful|careful|accurate|concise)\b/i]];
+export const VAGUE_WORDS = VAGUE.map(v => v[0]);
+/* 직접 정한 말. 영어는 낱말 단위로, 한국어는 조사가 붙어도 찾는다 */
+const own = (w: string) => new RegExp((/^\w/.test(w) ? '(?<![A-Za-z0-9_])' : '') + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + (/\w$/.test(w) ? '(?![A-Za-z0-9_])' : ''), 'i');
 const HOLD = /^['"]?(my|your|test|example|sample|change|password|passwd|secret|token|dummy|fake|x{3}|\*|\.{3}|todo|process\.|os\.|env)/i;
 const SECRET: [string, RegExp][] = [
   ['API 키', /\b(sk|pk|rk)[-_](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{16,}/], ['GitHub 토큰', /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/],
@@ -39,7 +44,8 @@ export const RULES: Record<RuleId, [string, Level, string]> = {
   empty:['내용 없는 제목','note','아래에 규칙이 없습니다. 채우거나 지우세요.'],
   cmd:['실행 방법 없음','note','테스트나 빌드 명령을 적어 두면 AI가 스스로 확인할 수 있습니다.'],
   typo:['맞춤법','note','자주 틀리는 말입니다.'],
-  skill:['스킬 머리글','must','']};
+  skill:['스킬 머리글','must',''],
+  ban:['쓰지 않을 말','look','설정에서 쓰지 않기로 정한 말입니다.']};
 const norm = (s: string) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
 const STOP = new Set('a an the to of in on for and or is are be with when it this that you your as at by from 것 수 때 등 및 한다 합니다 하세요 반드시 항상 꼭 말 않는다 않습니다 금지 not do dont never avoid always must should'.split(' '));
 /* 문장을 낱말로 나눈다. 조사와 어미를 떼고, 경로·명령·숫자는 따로 모은다 */
@@ -79,7 +85,8 @@ export function check(text: string, off: Off = {}, kind: Kind = 'rule'): Finding
     }
     if (N > 500) bad([], `${N}줄로 너무 길어요`, '공식 기준은 500줄 미만을 권합니다. 자세한 내용은 다른 파일로 나누세요.', 'open', 'look');
   }
-  if (kind === 'rule' && N > 200) add('size', [], { title: `${N}줄로 너무 길어요`, why: 'Claude Code 공식 문서는 200줄 이하를 권합니다. 길수록 덜 지켜집니다.' });
+  const max = off.max ?? MAX_LINES;
+  if (kind === 'rule' && N > max) add('size', [], { title: `${N}줄로 너무 길어요`, why: max === MAX_LINES ? 'Claude Code 공식 문서는 200줄 이하를 권합니다. 길수록 덜 지켜집니다.' : `설정에서 정한 ${max}줄을 넘었습니다. 길수록 덜 지켜집니다.` });
   const bytes = new TextEncoder().encode(text).length;
   if (kind === 'rule' && bytes > 32768) add('size', [], { title: 'Codex가 뒷부분을 읽지 못할 수 있어요', level: 'must', why: 'Codex는 기본으로 규칙 파일을 합쳐 32KiB까지만 읽습니다.' });
   /* 표, 주석, 짧은 줄은 비교하지 않는다. 경로나 명령이 다르면 다른 지시다 */
@@ -87,7 +94,9 @@ export function check(text: string, off: Off = {}, kind: Kind = 'rule'): Finding
   G.forEach((a, x) => { for (let y = x + 1; y < G.length; y++) { const b = G[y]; if (used.has(b.i) || Math.min(a.w.size, b.w.size) / Math.max(a.w.size, b.w.size) < .55 || alike(a, b) < .75 || out.some(f => f.id === 'conflict' && f.lines.includes(a.i) && f.lines.includes(b.i))) continue; used.add(b.i);
     if (a.neg === b.neg) add('dup', [a.i, b.i], { fix: 'del' });
     else add('conflict', [a.i, b.i], { title: '하라는 말과 하지 말라는 말이 함께 있어요', fix: 'pick', kinds: [a, b].map(v => ({ k: `${v.i + 1}번 줄`, lines: [v.i] })) }); } });
-  body.forEach(o => { if (o.t.length > 160 || /`|\(|예:|e\.g\.|: /.test(o.t.replace(/^\s*[-*+]\s+\*\*[^*]+\*\*:?/, ''))) return; const w = VAGUE.map(v => o.t.match(v)?.[0].trim()).find(Boolean); if (w) add('vague', [o.i], { title: `모호한 표현: “${w}”`, fix: 'edit' }); });
+  const more = (off.more ?? []).map(own), ban = (off.no ?? []).map(w => [w, own(w)] as const), less = off.less ?? [], vague = VAGUE.filter(v => !less.includes(v[0])).map(v => v[1]);
+  if (ban.length) info.forEach(o => ban.forEach(([w, re]) => { if (re.test(o.t)) add('ban', [o.i], { title: `쓰지 않을 말: “${w}”`, fix: 'edit' }); }));
+  body.forEach(o => { const w = more.map(v => o.t.match(v)?.[0]).find(Boolean); if (w) return add('vague', [o.i], { title: `모호한 표현: “${w}”`, fix: 'edit' }); if (o.t.length > 160 || /`|\(|예:|e\.g\.|: /.test(o.t.replace(/^\s*[-*+]\s+\*\*[^*]+\*\*:?/, ''))) return; const x = vague.map(v => o.t.match(v)?.[0].trim()).find(Boolean); if (x) add('vague', [o.i], { title: `모호한 표현: “${x}”`, fix: 'edit' }); });
   info.filter(o => !o.code).forEach(o => { const t = o.t.replace(/`[^`]*`/g, x => ' '.repeat(x.length)); for (const [re, to] of TYPO) { const m = t.match(re); if (m) { const good = m[0].replace(re, to); add('typo', [o.i], { title: `“${m[0]}” → “${good}”`, fix: 'word', word: [m[0], good] }); break; } } });
   info.forEach((o, k) => { if (!o.head) return; const n = info.slice(k + 1).find(v => !v.blank), d = (s: string) => s.match(/^#+/)![0].length; if (!n || (n.head && d(n.t) <= d(o.t))) add('empty', [o.i], { fix: 'del' }); });
   if (kind === 'rule' && text.trim() && !/(test|테스트|build|빌드|lint|린트)[^\n]*`|`[^`\n]*(test|build|lint)|`(npx tsc|tsc|npx|psql|make|pytest|ruff|cargo|npm run|pnpm run|yarn run)\s[^`\n]+`|^\s*\$?\s*(pnpm|npm|yarn|bun|npx|make|cargo|go|pytest|uv|dotnet|mvn|\.?\/?gradlew?)\b[^\n]*(test|build|lint|check|$)/im.test(text)) add('cmd', [], { fix: 'append' });
@@ -95,7 +104,8 @@ export function check(text: string, off: Off = {}, kind: Kind = 'rule'): Finding
   return out.sort((a, b) => rank[a.level] - rank[b.level] || (a.lines[0] ?? 1e9) - (b.lines[0] ?? 1e9));
 }
 export const mask = (t: string) => SECRET.reduce((s, [n, re]) => s.replace(new RegExp(re.source, 'gi'), m => n === '비밀번호' ? m.replace(/([:=]\s*).*/, '$1[환경 변수로 관리]') : n === '접속 비밀번호' ? m.replace(/:[^:@]*@$/, ':[환경 변수로 관리]@') : '[환경 변수로 관리]'), t);
-export const HINT: Record<RuleId, string> = { secret: '키, 토큰, 비밀번호, 접속 주소', conflict: '도구, 들여쓰기, 따옴표, 언어, 하라와 하지 마라', size: '200줄 또는 32KiB 초과', dup: '두 번 적힌 같은 내용', vague: '“적절히”, “깔끔하게” 같은 말', empty: '아래가 빈 제목', cmd: '테스트, 빌드 명령이 없음', typo: '“됬다”, “몇일” 같은 말', skill: 'SKILL.md의 이름과 설명' };
+export const HINT: Record<RuleId, string> = { secret: '키, 토큰, 비밀번호, 접속 주소', conflict: '도구, 들여쓰기, 따옴표, 언어, 하라와 하지 마라', size: '200줄 또는 32KiB 초과', dup: '두 번 적힌 같은 내용', vague: '“적절히”, “깔끔하게” 같은 말', empty: '아래가 빈 제목', cmd: '테스트, 빌드 명령이 없음', typo: '“됬다”, “몇일” 같은 말', skill: 'SKILL.md의 이름과 설명', ban: '옛 이름처럼 직접 정한 말' };
+export const hint = (k: RuleId, off: Off) => k === 'size' ? `${off.max ?? MAX_LINES}줄 또는 32KiB 초과` : k === 'ban' ? off.no?.length ? `직접 정한 말 ${off.no.length}개` : '아직 정한 말이 없어요' : k === 'vague' && off.more?.length ? `기본 말과 직접 더한 말 ${off.more.length}개` : HINT[k];
 
 /* 버튼 한 번으로 고치는 방법. 결과 화면과 편집기가 함께 쓴다 */
 export function fixes(text: string, f: Finding): { name: string; msg: string; text: string }[] {

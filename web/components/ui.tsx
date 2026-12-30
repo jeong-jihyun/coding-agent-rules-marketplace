@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Finding, Level } from '@/lib/core';
 import { diff, hunks } from '@/lib/diff';
 import { useAccount } from '@/lib/account';
-import { addFiles, nameOf, save, say, useStore } from '@/lib/store';
+import { addFiles, MAX_MEMO, nameOf, save, say, useStore } from '@/lib/store';
 import { readFiles, type Up } from '@/lib/upload';
 import { local } from '@/lib/sync';
 import { Line, type LineIcon } from './icons';
@@ -54,7 +54,7 @@ export async function clip(): Promise<string> { try { const t = await navigator.
 
 /* 저장 버튼과 이름을 묻는 창 */
 export function SaveButton() {
-  const s = useStore(), a = useAccount(), dlg = useRef<HTMLDialogElement>(null), [name, setName] = useState(''), doc = s.docs.find(d => d.id === s.docId);
-  return <><button className="tx" onClick={() => { if (!s.text.trim()) return say('저장할 글이 없어요'); setName(nameOf(s)); dlg.current?.showModal(); }}>저장</button>
-    <dialog ref={dlg} aria-labelledby="sv"><form method="dialog" className="stack" onSubmit={() => save(name.trim() || '새 규칙')}><h2 id="sv">{s.kind === 'skill' ? '스킬 저장' : '규칙 저장'}</h2><label>이름<input type="text" maxLength={40} value={name} onChange={e => setName(e.target.value)} style={{ marginTop: 6 }} /></label><small>{a.step === 'in' ? local(s.text) ? '비밀 값이 있어 이 기기에만 저장됩니다. 지우고 다시 저장하면 계정에도 올라갑니다.' : '이 기기와 내 계정에 저장됩니다.' : '이 기기의 이 브라우저에 저장됩니다.'}{doc && !doc.sample && ' 이전 내용은 저장 기록에 남습니다.'}</small><button className="btn pri">저장하기</button><button type="button" className="btn txt" onClick={() => dlg.current?.close()}>닫기</button></form></dialog></>;
+  const s = useStore(), a = useAccount(), dlg = useRef<HTMLDialogElement>(null), [name, setName] = useState(''), [memo, setMemo] = useState(''), doc = s.docs.find(d => d.id === s.docId);
+  return <><button className="tx" onClick={() => { if (!s.text.trim()) return say('저장할 글이 없어요'); setName(nameOf(s)); setMemo(doc && !doc.sample && doc.v[0].t === s.text ? doc.v[0].m ?? '' : ''); dlg.current?.showModal(); }}>저장</button>
+    <dialog ref={dlg} aria-labelledby="sv"><form method="dialog" className="stack" onSubmit={() => save(name.trim() || '새 규칙', memo)}><h2 id="sv">{s.kind === 'skill' ? '스킬 저장' : '규칙 저장'}</h2><label>이름<input type="text" maxLength={40} value={name} onChange={e => setName(e.target.value)} style={{ marginTop: 6 }} /></label><label>메모 (선택)<input type="text" maxLength={MAX_MEMO} value={memo} placeholder="예: 테스트 명령 추가" onChange={e => setMemo(e.target.value)} /></label><small>{a.step === 'in' ? local(s.text) || local(memo) ? '비밀 값이 있어 이 기기에만 저장됩니다. 지우고 다시 저장하면 계정에도 올라갑니다.' : '이 기기와 내 계정에 저장됩니다.' : '이 기기의 이 브라우저에 저장됩니다.'}{doc && !doc.sample && ' 이전 내용은 저장 기록에 남습니다.'}</small><button className="btn pri">저장하기</button><button type="button" className="btn txt" onClick={() => dlg.current?.close()}>닫기</button></form></dialog></>;
 }

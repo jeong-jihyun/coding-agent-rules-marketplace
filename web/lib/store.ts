@@ -7,18 +7,19 @@ import { SAMPLE, SAMPLE_DOCS } from './sample';
 import { merge } from './backup';
 import type { Up } from './upload';
 
-export type Version = { at: string; t: string };
+/* m: 저장할 때 적은 메모 */
+export type Version = { at: string; t: string; m?: string };
 export type Doc = { id: string; name: string; sample?: boolean; cat?: string; src?: string; kind?: Kind; globs?: string; stem?: string; v: Version[] };
 /* 고친 기록 한 칸. text와 skip은 고치기 바로 전 모습 */
 export type Step = { at: string; msg: string; text: string; skip: string[] };
 /* 저장하지 않고 닫은 글. 하나만 남겨 이어 쓸 수 있게 한다 */
 export type Lost = { at: string } & Pick<State, 'base' | 'hist' | 'text' | 'kind' | 'skip' | 'total' | 'docId' | 'scoped' | 'globs' | 'stem'>;
-export type State = { lost: Lost | null; backup: string; base: string; hist: Step[]; text: string; kind: Kind; spell: boolean; done: boolean; skip: string[]; total: number; docId: string | null; scoped: boolean; globs: string; stem: string; tools: string[]; file: string; off: Off; docs: Doc[] };
+export type State = { lost: Lost | null; backup: string; base: string; hist: Step[]; text: string; kind: Kind; spell: boolean; done: boolean; skip: string[]; total: number; docId: string | null; scoped: boolean; globs: string; stem: string; tools: string[]; file: string; met: boolean; off: Off; docs: Doc[] };
 type Toast = { msg: string; back?: () => void } | null;
 
 export const MAX_VERSIONS = 20;
 const KEY = 'rule-keeper:v1';
-const INIT: State = { lost: null, backup: '', base: '', hist: [], text: '', kind: 'rule', spell: true, done: false, skip: [], total: 0, docId: null, scoped: false, globs: '', stem: '', tools: ['agents', 'claude'], file: 'agents', off: {}, docs: SAMPLE_DOCS };
+const INIT: State = { lost: null, backup: '', base: '', hist: [], text: '', kind: 'rule', spell: true, done: false, skip: [], total: 0, docId: null, scoped: false, globs: '', stem: '', tools: ['agents', 'claude'], file: 'agents', met: true, off: {}, docs: SAMPLE_DOCS };
 let state = INIT, toast: Toast = null, loaded = false, timer: ReturnType<typeof setTimeout> | undefined;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach(f => f());
@@ -27,12 +28,12 @@ const emit = () => subs.forEach(f => f());
 function read(raw: string | null) {
   if (!raw) return;
   /* 기본 규칙은 저장하지 않고 앱에 든 것을 쓴다. 지운 것만 gone에 적는다 */
-  try { const { gone = [], ...s } = JSON.parse(raw); if (s && Array.isArray(s.docs) && typeof s.text === 'string') state = { ...INIT, base: s.text, ...s, docs: [...s.docs.filter((d: Doc) => !d.sample), ...SAMPLE_DOCS.filter(d => !gone.includes(d.id))] }; } catch { /* 망가진 저장값은 버리고 처음 상태로 */ }
+  try { const { gone = [], ...s } = JSON.parse(raw); if (s && Array.isArray(s.docs) && typeof s.text === 'string') state = { ...INIT, met: false, base: s.text, ...s, docs: [...s.docs.filter((d: Doc) => !d.sample), ...SAMPLE_DOCS.filter(d => !gone.includes(d.id))] }; } catch { /* 망가진 저장값은 버리고 처음 상태로 */ }
 }
 function subscribe(f: () => void) {
   subs.add(f);
   if (!loaded) {
-    loaded = true;
+    loaded = true; state = { ...state, met: false }; // 처음 온 사람에게만 안내를 보여 준다
     try { read(localStorage.getItem(KEY)); } catch { /* 저장을 막은 브라우저 */ }
     /* 다른 탭에서 저장하면 이 탭도 맞춘다 */
     addEventListener('storage', e => { if (e.key === KEY) { read(e.newValue); emit(); } });
@@ -52,7 +53,7 @@ export function onChange(f: () => void) { let was = state; const g = () => { con
 /* 다른 기기에서 온 것을 넣는다. 지금 쓰는 글은 건드리지 않는다 */
 export const putSynced = (p: Partial<State> & { docs: Doc[] }) => set({ ...p, docId: p.docs.some(d => d.id === state.docId) ? state.docId : null });
 /* 이 기기에서 내 규칙과 쓰던 글을 모두 지운다 */
-export const wipe = () => { toast = null; set(INIT); };
+export const wipe = () => { toast = null; set({ ...INIT, met: state.met }); };
 export const useStore = () => useSyncExternalStore(subscribe, () => state, () => INIT);
 export const useToast = () => useSyncExternalStore(subscribe, () => toast, () => null);
 
@@ -66,7 +67,7 @@ function push(msg: string): Step[] {
 }
 /* 바꾸고, 5초 동안 바로 되돌릴 수 있게 한다. 그 뒤에는 고친 내용 화면에서 되돌린다 */
 export function change(msg: string, p: Partial<State>) {
-  const { base, text, skip, docs, docId, kind, hist, scoped, globs, stem } = state, before = { base, text, skip, docs, docId, kind, hist, scoped, globs, stem };
+  const { base, text, skip, docs, docId, kind, hist, scoped, globs, stem } = state, before = { base, text, skip, docs, docId, kind, hist, scoped, globs, stem, ...(p.off && { off: state.off }) };
   const step = (p.text !== undefined && p.text !== text) || (p.skip && p.skip !== skip);
   const ok = set(step && !p.hist ? { ...p, hist: push(msg) } : p); say(ok ? msg : '이 브라우저에 저장하지 못했어요. 창을 닫기 전에 파일로 내려받아 두세요', () => set(before));
 }
@@ -92,10 +93,14 @@ export function resume() { const l = state.lost; if (!l) return; const { at: _, 
 export function open(t: string, docId: string | null = null, file = '') { const text = t.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), d = state.docs.find(x => x.id === docId), kind = d?.kind ?? kindOf(text, file), g = kind === 'skill' ? '' : d?.globs || scopeOf(text); toast = null; const lost = keep(text); set({ ...lost, text, base: text, hist: [], scoped: !!g, globs: g, stem: d?.stem ?? '', kind, docId, done: true, skip: [], total: check(text, state.off, kind).length }); if (lost) kept(); }
 export function reset() { const lost = keep(''); set({ ...lost, text: '', base: '', hist: [], scoped: false, globs: '', stem: '', kind: 'rule', done: false, docId: null, skip: [], total: 0 }); if (lost) kept(); }
 const from = (d?: Doc) => d?.src ? { src: d.src } : {};
-/* 글이 그대로면 저장 기록을 늘리지 않는다 */
-export function save(name: string) {
-  const v = { at: new Date().toISOString(), t: state.text }, old = state.docs.find(d => d.id === state.docId && !d.sample), meta = { name, kind: state.kind, globs: state.scoped ? state.globs : '', stem: state.stem };
-  const doc: Doc = old ? { ...old, ...meta, v: old.v[0].t === v.t ? old.v : [v, ...old.v].slice(0, MAX_VERSIONS) } : { id: crypto.randomUUID(), ...meta, ...from(state.docs.find(d => d.id === state.docId)), v: [v] };
+export const MAX_MEMO = 60;
+const noted = (v: Version, m: string): Version => ({ at: v.at, t: v.t, ...(m && { m }) });
+/* 저장 기록에 적은 메모를 바꾼다 */
+export const remark = (d: Doc, v: Version, memo: string) => { const m = memo.trim().slice(0, MAX_MEMO); if (m !== (v.m ?? '')) change(m ? '메모를 저장했습니다' : '메모를 지웠습니다', { docs: state.docs.map(x => x.id === d.id ? { ...x, v: x.v.map(y => y.at === v.at && y.t === v.t ? noted(y, m) : y) } : x) }); };
+/* 글이 그대로면 저장 기록을 늘리지 않고 메모만 바꾼다 */
+export function save(name: string, memo = '') {
+  const m = memo.trim().slice(0, MAX_MEMO), v: Version = { at: new Date().toISOString(), t: state.text, ...(m && { m }) }, old = state.docs.find(d => d.id === state.docId && !d.sample), meta = { name, kind: state.kind, globs: state.scoped ? state.globs : '', stem: state.stem };
+  const doc: Doc = old ? { ...old, ...meta, v: old.v[0].t === v.t ? [noted(old.v[0], m), ...old.v.slice(1)] : [v, ...old.v].slice(0, MAX_VERSIONS) } : { id: crypto.randomUUID(), ...meta, ...from(state.docs.find(d => d.id === state.docId)), v: [v] };
   change('저장했습니다', { docs: [doc, ...state.docs.filter(d => d.id !== doc.id)], docId: doc.id });
   /* 저장 공간이 모자랄 때 브라우저가 먼저 지우지 않게 부탁한다 */
   void navigator.storage?.persist?.().catch(() => {});
@@ -104,7 +109,7 @@ export const rename = (d: Doc, name: string) => { if (name && name !== d.name) c
 export function copy(d: Doc) { const n: Doc = { id: crypto.randomUUID(), name: d.sample ? d.name : `${d.name.slice(0, 37)} 사본`, ...from(d), kind: d.kind, globs: d.globs, stem: d.stem, v: [{ at: new Date().toISOString(), t: d.v[0].t }] }; change(d.sample ? '내 규칙으로 저장했습니다' : '복제했습니다', { docs: [n, ...state.docs] }); return n.id; }
 /* 옛 글을 최신으로 다시 저장한다. 그 사이 기록은 지우지 않는다 */
 export function restore(d: Doc, v: Version) {
-  const doc = { ...d, v: [{ at: new Date().toISOString(), t: v.t }, ...d.v].slice(0, MAX_VERSIONS) }, same = state.docId === d.id && !unsaved(state);
+  const doc = { ...d, v: [{ at: new Date().toISOString(), t: v.t, m: `${when(v.at)} 글로 되돌림` }, ...d.v].slice(0, MAX_VERSIONS) }, same = state.docId === d.id && !unsaved(state);
   change('그때 글로 되돌렸습니다', { docs: [doc, ...state.docs.filter(x => x.id !== d.id)], ...(same && { text: v.t, base: v.t, hist: [], skip: [] }) });
 }
 export function load(raw: string) {

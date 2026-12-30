@@ -30,3 +30,9 @@ test('모두 비밀 값이 된 규칙을 지운 것으로 알지 않는다', () 
 test('다른 기기에서 지운 규칙은 옛 비밀 글 때문에 되살아나지 않는다', () => { const [a, b] = two(); a.docs = [doc('aaaaaaaa', [2, '# 나'], [1, KEY])]; a.sync(); b.sync(); b.docs = []; b.sync(); a.sync(); b.sync(); expect([a.mine.length, b.mine.length]).toEqual([0, 0]); });
 test('설정은 처음 이을 때 계정 것을, 그 뒤에는 나중에 고친 것을 쓴다', () => { const [a, b] = two(); a.c = { ...conf, tools: ['cursor'] }; a.sync(); b.c = { ...conf, tools: ['gemini'] }; b.sync(); expect(b.c.tools).toEqual(['cursor']); b.c = { ...b.c, tools: ['claude'] }; b.sync(); a.sync(); expect(a.c.tools).toEqual(['claude']); });
 test('아주 큰 기록은 오래된 것부터 빼고 올린다', () => { const big = (c: string) => '# ' + c.repeat(100_000), v = [...'가나다라마'].map((c, i) => [9 - i, big(c)] as [number, string]), { docs } = toDocs({ docs: [doc('aaaaaaaa', ...v)], ...conf }) as { docs: Docs }; expect((docs['r:aaaaaaaa'] as Doc).v.length).toBe(2); });
+test('메모는 다른 기기에 보이고, 따로 고친 글과 합쳐도 남고, 지우면 지워진다', () => {
+  const [a, b] = two(), memo = (x: Dev, m?: string) => { x.docs = x.docs.map(d => d.sample ? d : { ...d, v: d.v.map(({ m: _, ...v }) => v.t === '# 가' && m ? { ...v, m } : v) }); }, at = (x: Dev) => x.mine[0].v.find(v => v.t === '# 가')?.m;
+  a.docs = [doc('aaaaaaaa', [1, '# 가'])]; a.sync(); b.sync(); memo(a, '처음'); b.docs = [doc('aaaaaaaa', [2, '# 나'], [1, '# 가'])]; a.sync(); b.sync(); a.sync(); expect([at(a), at(b), a.mine[0].v.length]).toEqual(['처음', '처음', 2]);
+  memo(a); a.sync(); b.sync(); a.sync(); expect([at(a), at(b)]).toEqual([undefined, undefined]); expect([a.sync(), b.sync()]).toEqual([0, 0]);
+});
+test('직접 정한 기준도 다른 기기에 보인다', () => { const [a, b] = two(); a.sync(); b.sync(); a.c = { ...conf, off: { max: 120, no: ['옛이름'] } }; a.sync(); b.sync(); expect(b.c.off).toEqual({ max: 120, no: ['옛이름'] }); });

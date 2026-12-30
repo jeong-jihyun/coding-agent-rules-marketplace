@@ -23,7 +23,7 @@ function One({ f, on, toggle, jump }: { f: Finding; on: boolean; toggle: () => v
       {f.fix === 'edit' && <button className="btn sm pri" onClick={() => setEdit(L[f.lines[0]])}>문장 고치기</button>}
       {f.fix === 'append' && <button className="btn sm pri" onClick={() => setEdit(`- 작업을 마치면 \`${pm} run build\`로 확인한다.`)}>명령 적기</button>}
       {f.fix === 'open' && path !== '/edit' && <Link className="btn sm pri" href="/edit">편집기에서 고치기</Link>}
-      <button className="btn sm" onClick={() => change('이번 점검에서는 그대로 둡니다', { skip: [...s.skip, f.key] })}>그대로 두기</button></div>}</>}</div>;
+      <button className="btn sm" onClick={() => change('이번 점검에서는 그대로 둡니다', { skip: [...s.skip, f.key] })}>그대로 두기</button><Link className="tx" href={`/guide#${f.id}`}>좋은 예 보기</Link></div>}</>}</div>;
 }
 
 /* 고를 필요 없는 문제를 미리 보고 한꺼번에 고친다 */
