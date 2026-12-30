@@ -28,3 +28,8 @@ test('백업이 아니거나 망가진 값은 받지 않는다', () => {
   expect(merge([], '{')).toBe('읽을 수 없는 파일이에요'); expect(merge([], '[]')).toMatch('아니에요'); expect(merge([], 'null')).toMatch('아니에요');
   expect(merge([], JSON.stringify({ app: 'rule-keeper', docs: [null, 3, {}, { v: [{ t: 1 }] }, { id: '../x', name: 5, kind: 'z', v: [{ at: '2026-01-01', t: '# 가' }] }] }))).toMatchObject({ added: 1, docs: [{ name: '새 규칙', kind: 'rule' }] });
 });
+test('기본 규칙은 저장값에 담지 않고, 지운 것만 기억한다', async () => {
+  const box: Record<string, string> = {}; vi.stubGlobal('localStorage', { getItem: (k: string) => box[k] ?? null, setItem: (k: string, v: string) => { box[k] = v; } });
+  S.set({ docs: S.get().docs.slice(1) }); const j = JSON.parse(Object.values(box)[0]); expect(j.docs).toEqual([]); expect(j.gone).toEqual(S.gone(S.get())); expect(j.gone.length).toBe(1);
+  const id = S.copy(S.get().docs[0]); expect(top()).toMatchObject({ id }); expect(top().sample).toBeUndefined(); S.refill(); expect(S.gone(S.get())).toEqual([]); expect(top().id).toBe(id); vi.unstubAllGlobals();
+});

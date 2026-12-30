@@ -19,7 +19,7 @@ function sendable(v: Version[]): Version[] { let n = 0; const out: Version[] = [
 /** held: 올릴 글이 하나도 없는 규칙. 지운 것으로 잘못 알지 않게 맞추기에서 뺀다 */
 export function toDocs(s: Pick<State, 'docs' | 'off' | 'tools' | 'spell'>): { docs: Docs; held: string[] } {
   const docs: Docs = { set: { off: s.off, tools: s.tools, spell: s.spell } }, held: string[] = [];
-  for (const d of s.docs) if (!d.sample) { const v = local(d.name) ? [] : sendable(d.v), k = 'r:' + d.id; if (v.length) docs[k] = { id: d.id, name: d.name, kind: d.kind ?? 'rule', globs: d.globs ?? '', stem: d.stem ?? '', v }; else held.push(k); }
+  for (const d of s.docs) if (!d.sample) { const v = local(d.name) ? [] : sendable(d.v), k = 'r:' + d.id; if (v.length) docs[k] = { id: d.id, name: d.name, kind: d.kind ?? 'rule', globs: d.globs ?? '', stem: d.stem ?? '', ...(d.src && { src: d.src }), v }; else held.push(k); }
   return { docs, held };
 }
 /** 서버(jsonb)가 칸 순서를 바꾸므로 순서와 상관없이 같은 글자로 만든다 */

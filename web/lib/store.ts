@@ -7,7 +7,7 @@ import { SAMPLE, SAMPLE_DOCS } from './sample';
 import { merge } from './backup';
 
 export type Version = { at: string; t: string };
-export type Doc = { id: string; name: string; sample?: boolean; kind?: Kind; globs?: string; stem?: string; v: Version[] };
+export type Doc = { id: string; name: string; sample?: boolean; cat?: string; src?: string; kind?: Kind; globs?: string; stem?: string; v: Version[] };
 /* 고친 기록 한 칸. text와 skip은 고치기 바로 전 모습 */
 export type Step = { at: string; msg: string; text: string; skip: string[] };
 /* 저장하지 않고 닫은 글. 하나만 남겨 이어 쓸 수 있게 한다 */
@@ -25,7 +25,8 @@ const emit = () => subs.forEach(f => f());
 /* 처음 글(base)이 없던 때 저장한 것은 지금 글을 처음 글로 본다 */
 function read(raw: string | null) {
   if (!raw) return;
-  try { const s = JSON.parse(raw); if (s && Array.isArray(s.docs) && typeof s.text === 'string') state = { ...INIT, base: s.text, ...s }; } catch { /* 망가진 저장값은 버리고 처음 상태로 */ }
+  /* 기본 규칙은 저장하지 않고 앱에 든 것을 쓴다. 지운 것만 gone에 적는다 */
+  try { const { gone = [], ...s } = JSON.parse(raw); if (s && Array.isArray(s.docs) && typeof s.text === 'string') state = { ...INIT, base: s.text, ...s, docs: [...s.docs.filter((d: Doc) => !d.sample), ...SAMPLE_DOCS.filter(d => !gone.includes(d.id))] }; } catch { /* 망가진 저장값은 버리고 처음 상태로 */ }
 }
 function subscribe(f: () => void) {
   subs.add(f);
@@ -38,9 +39,10 @@ function subscribe(f: () => void) {
   }
   return () => { subs.delete(f); };
 }
+export const gone = (s: State) => SAMPLE_DOCS.filter(d => !s.docs.some(x => x.id === d.id)).map(d => d.id);
 export function set(p: Partial<State>): boolean {
   state = { ...state, ...p }; let ok = true;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { ok = false; }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...state, docs: state.docs.filter(d => !d.sample), gone: gone(state) })); } catch { ok = false; }
   emit(); return ok;
 }
 export const get = () => state;
@@ -78,6 +80,8 @@ export function rewind(i: number) { const h = state.hist[i]; if (h) change('되�
 export const findings = (s: State) => check(s.text, s.off, s.kind).filter(f => !s.skip.includes(f.key));
 /* 저장한 적 없는 글이면 버리지 않고 따로 둔다 */
 export const unsaved = (s: State) => !!s.text.trim() && s.text !== SAMPLE && !s.docs.some(d => d.v.some(v => v.t === s.text));
+/* 지운 기본 규칙을 다시 넣는다 */
+export const refill = () => change('기본 규칙을 다시 넣었습니다', { docs: [...state.docs.filter(d => !d.sample), ...SAMPLE_DOCS] });
 function keep(next: string): { lost: Lost } | null {
   if (next === state.text || !unsaved(state)) return null;
   const { base, hist, text, kind, skip, total, docId, scoped, globs, stem } = state; return { lost: { at: new Date().toISOString(), base, hist, text, kind, skip, total, docId, scoped, globs, stem } };
@@ -86,16 +90,17 @@ const kept = () => say('저장하지 않은 글을 따로 두었습니다', resu
 export function resume() { const l = state.lost; if (!l) return; const { at: _, ...p } = l; set({ lost: null, ...keep(l.text), ...p, docId: state.docs.some(d => d.id === l.docId) ? l.docId : null, done: true }); }
 export function open(t: string, docId: string | null = null, file = '') { const text = t.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), d = state.docs.find(x => x.id === docId), kind = d?.kind ?? kindOf(text, file), g = kind === 'skill' ? '' : d?.globs || scopeOf(text); toast = null; const lost = keep(text); set({ ...lost, text, base: text, hist: [], scoped: !!g, globs: g, stem: d?.stem ?? '', kind, docId, done: true, skip: [], total: check(text, state.off, kind).length }); if (lost) kept(); }
 export function reset() { const lost = keep(''); set({ ...lost, text: '', base: '', hist: [], scoped: false, globs: '', stem: '', kind: 'rule', done: false, docId: null, skip: [], total: 0 }); if (lost) kept(); }
+const from = (d?: Doc) => d?.src ? { src: d.src } : {};
 /* 글이 그대로면 저장 기록을 늘리지 않는다 */
 export function save(name: string) {
   const v = { at: new Date().toISOString(), t: state.text }, old = state.docs.find(d => d.id === state.docId && !d.sample), meta = { name, kind: state.kind, globs: state.scoped ? state.globs : '', stem: state.stem };
-  const doc: Doc = old ? { ...old, ...meta, v: old.v[0].t === v.t ? old.v : [v, ...old.v].slice(0, MAX_VERSIONS) } : { id: crypto.randomUUID(), ...meta, v: [v] };
+  const doc: Doc = old ? { ...old, ...meta, v: old.v[0].t === v.t ? old.v : [v, ...old.v].slice(0, MAX_VERSIONS) } : { id: crypto.randomUUID(), ...meta, ...from(state.docs.find(d => d.id === state.docId)), v: [v] };
   change('저장했습니다', { docs: [doc, ...state.docs.filter(d => d.id !== doc.id)], docId: doc.id });
   /* 저장 공간이 모자랄 때 브라우저가 먼저 지우지 않게 부탁한다 */
   void navigator.storage?.persist?.().catch(() => {});
 }
 export const rename = (d: Doc, name: string) => { if (name && name !== d.name) change('이름을 바꿨습니다', { docs: state.docs.map(x => x.id === d.id ? { ...x, name } : x) }); };
-export function copy(d: Doc) { const n: Doc = { id: crypto.randomUUID(), name: `${d.name.slice(0, 37)} 사본`, kind: d.kind, globs: d.globs, stem: d.stem, v: [{ at: new Date().toISOString(), t: d.v[0].t }] }; change('복제했습니다', { docs: [n, ...state.docs] }); return n.id; }
+export function copy(d: Doc) { const n: Doc = { id: crypto.randomUUID(), name: d.sample ? d.name : `${d.name.slice(0, 37)} 사본`, ...from(d), kind: d.kind, globs: d.globs, stem: d.stem, v: [{ at: new Date().toISOString(), t: d.v[0].t }] }; change(d.sample ? '내 규칙으로 저장했습니다' : '복제했습니다', { docs: [n, ...state.docs] }); return n.id; }
 /* 옛 글을 최신으로 다시 저장한다. 그 사이 기록은 지우지 않는다 */
 export function restore(d: Doc, v: Version) {
   const doc = { ...d, v: [{ at: new Date().toISOString(), t: v.t }, ...d.v].slice(0, MAX_VERSIONS) }, same = state.docId === d.id && !unsaved(state);
@@ -110,8 +115,8 @@ export function files(s: State) {
   if (s.kind !== 'skill') return convert(s.text, s.tools, { globs: s.scoped ? parseGlobs(s.globs) : [], stem: stem(s) });
   const dir = front(s.text)?.name || '스킬-이름'; return { none: [], out: [{ id: 'skill', path: `${dir}/SKILL.md`, tip: '이 폴더를 통째로 도구의 스킬 폴더에 넣습니다.', body: s.text.trim() + '\n' }] as Out[] };
 }
-export const day = (at: string) => at ? new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) + ' 저장' : '예시 규칙';
-export const when = (at: string) => at ? new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '예시 규칙';
+export const day = (at: string) => at ? new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) + ' 저장' : '기본 규칙';
+export const when = (at: string) => at ? new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '기본 규칙';
 export const nameOf = (s: State) => s.docs.find(d => d.id === s.docId)?.name ?? ((s.kind === 'skill' && front(s.text)?.name) || (front(s.text)?.body ?? s.text).trimStart().split('\n')[0].replace(/^(#+|[-*+]|\d+[.)])\s*/, '').slice(0, 40) || (s.kind === 'skill' ? '새 스킬' : '새 규칙'));
 /* 고친 기록을 비우고 지금 글을 처음 글로 삼는다. 비밀 값까지 지우는 것이라 되돌리기를 주지 않는다 */
 export function clear() { set({ base: state.text, hist: [] }); say('기록을 비웠습니다'); }

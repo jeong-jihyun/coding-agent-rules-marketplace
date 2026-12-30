@@ -22,8 +22,8 @@ export const SAMPLE = `# 쇼핑몰 프로젝트 규칙
 - 커밋 전에 바뀐 파일을 먼저 보여 준다.
 
 ## 배포`;
-const API = SAMPLE.replace('쇼핑몰 프로젝트', '사내 API').replace(/\n- 결제 시험 키.*/, '').replace(/\n\n## 배포$/, '');
-export const SAMPLE_DOCS = [
-  { id: 'sample-api', name: '사내 API 규칙', sample: true, v: [{ at: '', t: API }] },
-  { id: 'sample-blog', name: '블로그 글쓰기 규칙', sample: true, v: [{ at: '', t: '# 블로그 규칙\n\n- 글은 한국어로 쓴다.\n- 제목은 30자 이하로 쓴다.\n- 올리기 전에 `npm run build`로 확인한다.' }] },
-];
+/* 기본으로 들어 있는 규칙. content/에서 scripts/build-library.mjs로 만든다 */
+import LIB from './library.json';
+import type { Doc } from './store';
+export const CATS = [['tech', '기술'], ['work', '작업'], ['skill', '스킬'], ['biz', '업무']] as const;
+export const SAMPLE_DOCS: Doc[] = (LIB as { id: string; cat: string; name: string; globs: string; t: string; src?: string }[]).map(({ id, cat, name, globs, t, src }) => ({ id, name, sample: true, cat, globs, kind: cat === 'skill' ? 'skill' : 'rule', ...(src && { src }), v: [{ at: '', t }] }));

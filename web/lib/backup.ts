@@ -6,7 +6,7 @@ const str = (x: unknown, n: number) => typeof x === 'string' ? x.slice(0, n) : '
 function clean(x: unknown): Doc | null {
   if (!x || typeof x !== 'object') return null; const d = x as Record<string, unknown>;
   const v = (Array.isArray(d.v) ? d.v : []).filter((y): y is Version => !!y && typeof y.t === 'string' && !!y.t.trim() && !isNaN(Date.parse(y.at))).map(y => ({ at: new Date(y.at).toISOString(), t: y.t }));
-  return v.length ? { id: /^[\w-]{8,64}$/.test(String(d.id)) ? String(d.id) : crypto.randomUUID(), name: str(d.name, 40).trim() || '새 규칙', kind: d.kind === 'skill' ? 'skill' : 'rule', globs: str(d.globs, 500), stem: str(d.stem, 40).replace(/[^a-z0-9-]/g, ''), v: sort(v) } : null;
+  return v.length ? { id: /^[\w-]{8,64}$/.test(String(d.id)) ? String(d.id) : crypto.randomUUID(), name: str(d.name, 40).trim() || '새 규칙', kind: d.kind === 'skill' ? 'skill' : 'rule', globs: str(d.globs, 500), stem: str(d.stem, 40).replace(/[^a-z0-9-]/g, ''), ...(str(d.src, 300).startsWith('https://github.com/') && { src: str(d.src, 300) }), v: sort(v) } : null;
 }
 const sort = (v: Version[]) => [...v].sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX);
 /* 같은 규칙이면 저장 기록을 합치고, 없던 규칙이면 더한다. 있던 것은 지우지 않는다 */

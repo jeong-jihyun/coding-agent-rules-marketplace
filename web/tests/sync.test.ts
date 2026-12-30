@@ -12,7 +12,7 @@ class Dev { docs: Doc[] = [...SAMPLE_DOCS]; c: typeof conf = conf; base: Base = 
     for (const x of p.push) { server.now[x.key] = { rev: (server.now[x.key]?.rev ?? 0) + 1, data: structuredClone(x.data) }; } const l = p.push.length; if (l && n) this.sync(n - 1); return l; }
   get mine() { return this.docs.filter(d => !d.sample); } }
 const two = () => { server.now = {}; return [new Dev(), new Dev()]; };
-test('한 기기에서 저장한 규칙이 다른 기기에 보이고, 더 할 일이 없으면 멈춘다', () => { const [a, b] = two(); a.docs = [doc('aaaaaaaa', [1, '# 가']), ...a.docs]; a.sync(); b.sync(); expect(b.mine).toEqual(a.mine); expect(b.docs.filter(d => d.sample).length).toBe(2); expect([a.sync(), b.sync()]).toEqual([0, 0]); });
+test('한 기기에서 저장한 규칙이 다른 기기에 보이고, 더 할 일이 없으면 멈춘다', () => { const [a, b] = two(); a.docs = [doc('aaaaaaaa', [1, '# 가']), ...a.docs]; a.sync(); b.sync(); expect(b.mine).toEqual(a.mine); expect(b.docs.filter(d => d.sample).length).toBe(SAMPLE_DOCS.length); expect([a.sync(), b.sync()]).toEqual([0, 0]); });
 test('두 기기에서 따로 저장하면 기록이 모두 남고 최신 글이 앞에 온다', () => {
   const [a, b] = two(); a.docs = [doc('aaaaaaaa', [1, '# 가'])]; a.sync(); b.sync(); a.docs = [doc('aaaaaaaa', [3, '# 다'], [1, '# 가'])]; b.docs = [doc('aaaaaaaa', [2, '# 나'], [1, '# 가'])]; a.sync(); b.sync(); a.sync();
   for (const x of [a, b]) expect(x.mine[0].v.map(v => v.t)).toEqual(['# 다', '# 나', '# 가']); expect([a.sync(), b.sync()]).toEqual([0, 0]);

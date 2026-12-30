@@ -90,7 +90,7 @@ export function check(text: string, off: Off = {}, kind: Kind = 'rule'): Finding
   body.forEach(o => { if (o.t.length > 160 || /`|\(|예:|e\.g\.|: /.test(o.t.replace(/^\s*[-*+]\s+\*\*[^*]+\*\*:?/, ''))) return; const w = VAGUE.map(v => o.t.match(v)?.[0].trim()).find(Boolean); if (w) add('vague', [o.i], { title: `모호한 표현: “${w}”`, fix: 'edit' }); });
   info.filter(o => !o.code).forEach(o => { const t = o.t.replace(/`[^`]*`/g, x => ' '.repeat(x.length)); for (const [re, to] of TYPO) { const m = t.match(re); if (m) { const good = m[0].replace(re, to); add('typo', [o.i], { title: `“${m[0]}” → “${good}”`, fix: 'word', word: [m[0], good] }); break; } } });
   info.forEach((o, k) => { if (!o.head) return; const n = info.slice(k + 1).find(v => !v.blank), d = (s: string) => s.match(/^#+/)![0].length; if (!n || (n.head && d(n.t) <= d(o.t))) add('empty', [o.i], { fix: 'del' }); });
-  if (kind === 'rule' && text.trim() && !/(test|테스트|build|빌드|lint|린트)[^\n]*`|`[^`\n]*(test|build|lint)|^\s*\$?\s*(pnpm|npm|yarn|bun|npx|make|cargo|go|pytest|uv|dotnet|mvn|\.?\/?gradlew?)\b[^\n]*(test|build|lint|check|$)/im.test(text)) add('cmd', [], { fix: 'append' });
+  if (kind === 'rule' && text.trim() && !/(test|테스트|build|빌드|lint|린트)[^\n]*`|`[^`\n]*(test|build|lint)|`(npx tsc|tsc|npx|psql|make|pytest|ruff|cargo|npm run|pnpm run|yarn run)\s[^`\n]+`|^\s*\$?\s*(pnpm|npm|yarn|bun|npx|make|cargo|go|pytest|uv|dotnet|mvn|\.?\/?gradlew?)\b[^\n]*(test|build|lint|check|$)/im.test(text)) add('cmd', [], { fix: 'append' });
   const rank: Record<Level, number> = { must: 0, look: 1, note: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level] || (a.lines[0] ?? 1e9) - (b.lines[0] ?? 1e9));
 }

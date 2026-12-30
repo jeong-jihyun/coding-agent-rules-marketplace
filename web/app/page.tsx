@@ -4,15 +4,20 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Fill } from '@/components/icons';
 import { Dots, Pic } from '@/components/ui';
-import { check, HINT, lineCount, RULES, type RuleId } from '@/lib/core';
+import { check, HINT, lineCount, RULES, type Finding, type Off, type RuleId } from '@/lib/core';
 import { TOOLS } from '@/lib/convert';
-import { SAMPLE } from '@/lib/sample';
-import { day, get, open, reset, set, useStore } from '@/lib/store';
+import { CATS, SAMPLE } from '@/lib/sample';
+import { day, get, open, reset, set, useStore, type Doc } from '@/lib/store';
 
+/* 같은 글을 다시 점검하지 않게 결과를 기억한다 */
+const memo = new WeakMap<object, { off: object; F: Finding[] }>();
+const found = (d: Doc, off: Off) => { const m = memo.get(d.v[0]); if (m?.off === off) return m.F; const F = check(d.v[0].t, off, d.kind); memo.set(d.v[0], { off, F }); return F; };
+const FIRST = 6, MORE = 12, PIC: Record<string, string> = { tech: 'rule', work: 'check', skill: 'empty', biz: 'convert' };
 export default function Home() {
-  const s = useStore(), go = useRouter(), [all, setAll] = useState(false), [q, setQ] = useState('');
-  const key = q.trim().toLowerCase(), many = s.docs.length > 3, list = key && many ? s.docs.filter(d => `${d.name}\n${d.v[0].t}`.toLowerCase().includes(key)) : all ? s.docs : s.docs.slice(0, 3);
-  const line = (d: typeof s.docs[number]) => key && many && !d.name.toLowerCase().includes(key) ? d.v[0].t.split('\n').find(x => x.toLowerCase().includes(key))?.trim() : '';
+  const s = useStore(), go = useRouter(), [n, setN] = useState(FIRST), [q, setQ] = useState(''), [cat, setCat] = useState('');
+  const key = q.trim().toLowerCase(), all = s.docs.filter(d => (!cat || (cat === 'mine' ? !d.sample : d.cat === cat)) && (!key || `${d.name}\n${d.v[0].t}`.toLowerCase().includes(key))), list = all.slice(0, n);
+  const line = (d: Doc) => key && !d.name.toLowerCase().includes(key) ? d.v[0].t.split('\n').find(x => x.toLowerCase().includes(key))?.trim() : '';
+  const tabs = ([['', '전체'], ['mine', '내가 저장한 것'], ...CATS] as [string, string][]).map(([k, t]) => [k, t, s.docs.filter(d => !k || (k === 'mine' ? !d.sample : d.cat === k)).length] as const);
   const sample = () => { open(SAMPLE); go.push('/check'); }, fresh = () => { reset(); go.push('/check'); };
   const pick = (id: string) => { set({ tools: [...new Set([...get().tools, id])], file: id }); go.push('/convert'); };
   const steps: [string, string, string, string, () => void][] = [
@@ -22,13 +27,14 @@ export default function Home() {
   return <>
     <section id="hero"><img src="/img/rk-cover.webp" alt="한 줄이 주황색으로 표시된 노트북이 놓인 밝은 책상" fetchPriority="high" /><div className="in"><h1>AI 코딩 규칙,<br />어긋난 곳부터 찾아요</h1><p>겹치거나 어긋난 지시를 찾아 고치고, 쓰는 도구에 맞는 파일로 바꿉니다.</p><button className="btn pri" onClick={fresh}>규칙 점검하기</button></div></section>
     <main>
-      <section className="sec"><div className="st"><h2>내 규칙</h2>{many && !key ? <button className="tx" onClick={() => setAll(!all)}>{all ? '접기' : '모두 보기'}</button> : <button className="tx" onClick={fresh}>새로 점검</button>}</div>
-        {many && <input type="text" className="find" enterKeyHint="search" aria-label="내 규칙 찾기" placeholder="이름이나 내용으로 찾기" value={q} onChange={e => setQ(e.target.value)} />}
-        {many && key && !list.length && <p role="status">‘{q.trim()}’이 들어간 규칙이 없어요.</p>}
-        <div className="grid3">{list.map(d => { const F = check(d.v[0].t, s.off, d.kind); return <Link key={d.id} className="pc" href={`/rules/${d.id}`}>
-          <span className="ph0"><Pic k={F.length ? 'rule' : 'done'} /><em className={F.length ? 'm' : 'g'}>{F.length ? `확인할 것 ${F.length}` : '문제 없음'}</em></span>
-          <b>{d.name}{d.sample && <> <i className="demo">예시</i></>}{d.kind === 'skill' && <> <i className="demo">스킬</i></>}</b><Dots F={F} /><small>{day(d.v[0].at)} · {lineCount(d.v[0].t)}줄</small>{line(d) && <small className="cut at">{line(d)}</small>}</Link>; })}
-          {s.docs.length < 3 && <button className="pc" onClick={fresh}><span className="ph0"><Pic k="empty" /></span><b>새 규칙 점검하기</b><small>CLAUDE.md나 AGENTS.md를 붙여넣으세요</small></button>}</div></section>
+      <section className="sec"><div className="st"><h2>내 규칙</h2><button className="tx" onClick={fresh}>새로 점검</button></div>
+        <input type="text" className="find" enterKeyHint="search" aria-label="내 규칙 찾기" placeholder="이름이나 내용으로 찾기" value={q} onChange={e => { setQ(e.target.value); setN(FIRST); }} />
+        <div className="cats" role="group" aria-label="종류">{tabs.map(([k, t, c]) => <button key={k} aria-pressed={cat === k} onClick={() => { setCat(k); setN(FIRST); }}>{t} <small>{c}</small></button>)}</div>
+        {!list.length && <p role="status">{key ? `‘${q.trim()}’이 들어간 규칙이 없어요.` : cat === 'mine' ? '아직 저장한 규칙이 없어요. 기본 규칙을 열어 저장하거나 새로 점검해 보세요.' : '이 종류의 규칙이 없어요.'}</p>}
+        <div className="grid3 rows lib">{list.map(d => { const F = found(d, s.off); return <Link key={d.id} className="pc" href={`/rules/${d.id}`}>
+          <span className="ph0"><Pic k={d.sample ? PIC[d.cat ?? ''] : F.length ? 'rule' : 'done'} /></span>
+          <span className="tb"><b>{d.name}</b><small><em className={F.length ? 'm' : 'g'}>{F.length ? `확인할 것 ${F.length}` : '문제 없음'}</em> {[d.kind === 'skill' && '스킬', day(d.v[0].at), `${lineCount(d.v[0].t)}줄`].filter(Boolean).join(' · ')}</small><Dots F={F} />{line(d) && <small className="cut">{line(d)}</small>}</span></Link>; })}</div>
+        {all.length > n && <button className="btn more" onClick={() => setN(n + MORE)}>{Math.min(MORE, all.length - n)}개 더 보기 (남은 {all.length - n}개)</button>}</section>
       <section className="sec"><div className="st"><h2>이렇게 씁니다</h2><button className="tx" onClick={sample}>예시로 해 보기</button></div>
         <div className="grid3 rows">{steps.map(([k, t, b, d, f]) => <button key={k} className="pc" onClick={f}><span className="ph0"><Pic k={k} /></span><span className="tb"><small className="cat">{t}</small><b>{b}</b><small>{d}</small></span></button>)}</div></section>
       <section className="sec"><div className="st"><h2>이런 것을 찾아요</h2><Link className="tx" href="/settings">기준 바꾸기</Link></div>
