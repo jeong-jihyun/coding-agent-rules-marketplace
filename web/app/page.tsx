@@ -7,7 +7,7 @@ import { clip, Dots, Pic, useFiles } from '@/components/ui';
 import { check, hint, lineCount, RULES, type Finding, type Off, type RuleId } from '@/lib/core';
 import { TOOLS } from '@/lib/convert';
 import { CATS, SAMPLE } from '@/lib/sample';
-import { addFiles, day, get, open, reset, set, useStore, type Doc } from '@/lib/store';
+import { addFiles, day, get, open, ready, reset, set, useStore, type Doc } from '@/lib/store';
 
 /* 같은 글을 다시 점검하지 않게 결과를 기억한다 */
 const memo = new WeakMap<object, { off: object; F: Finding[] }>();
@@ -27,7 +27,7 @@ export default function Home() {
     ['done', '고치기', '버튼 한 번으로 고쳐요', '잘못 눌러도 되돌릴 수 있습니다', sample],
     ['convert', '변환', '도구에 맞는 파일로 바꿔요', 'Claude Code, Codex, Cursor 등 5가지', () => go.push('/convert')]];
   return <>
-    <section id="hero"><img src="/img/rk-cover.webp" alt="한 줄이 주황색으로 표시된 노트북이 놓인 밝은 책상" fetchPriority="high" /><div className="in"><h1>AI 코딩 규칙,<br />어긋난 곳부터 찾아요</h1><p>겹치거나 어긋난 지시를 찾아 고치고, 쓰는 도구에 맞는 파일로 바꿉니다.</p><button className="btn pri" onClick={fresh}>규칙 점검하기</button></div></section>
+    <section id="hero" aria-label="소개"><img src="/img/rk-cover.webp" alt="한 줄이 주황색으로 표시된 노트북이 놓인 밝은 책상" fetchPriority="high" /><div className="in"><h1>AI 코딩 규칙,<br />어긋난 곳부터 찾아요</h1><p>겹치거나 어긋난 지시를 찾아 고치고, 쓰는 도구에 맞는 파일로 바꿉니다.</p><button className="btn pri" onClick={fresh}>규칙 점검하기</button></div></section>
     <main>
       {!s.met && <section className="sec"><div className="card stack hi"><h2>처음이세요? 세 단계면 됩니다</h2><ol className="how"><li><b>규칙 넣기</b> 쓰던 파일을 올리거나 붙여넣습니다.</li><li><b>고치기</b> 찾은 문제를 버튼으로 고칩니다.</li><li><b>변환</b> 쓰는 도구에 맞는 파일로 내려받습니다.</li></ol>
         <div className="btns"><button className="btn sm pri" onClick={sample}>예시로 시작하기</button><Link className="btn sm" href="/guide">사용 방법 보기</Link><button className="tx" onClick={() => { set({ met: true }); }}>다시 보지 않기</button></div></div></section>}
@@ -36,7 +36,7 @@ export default function Home() {
         <input type="text" className="find" enterKeyHint="search" aria-label="내 규칙 찾기" placeholder="이름이나 내용으로 찾기" value={q} onChange={e => { setQ(e.target.value); setN(FIRST); }} />
         <div className="cats" role="group" aria-label="종류">{tabs.map(([k, t, c]) => <button key={k} aria-pressed={cat === k} onClick={() => { setCat(k); setN(FIRST); }}>{t} <small>{c}</small></button>)}</div>
         {!list.length && <p role="status">{key ? `‘${q.trim()}’이 들어간 규칙이 없어요.` : cat === 'mine' ? '아직 저장한 규칙이 없어요. 기본 규칙을 열어 저장하거나 새로 점검해 보세요.' : '이 종류의 규칙이 없어요.'}</p>}
-        <div className="grid3 rows lib">{list.map(d => { const F = found(d, s.off); return <Link key={d.id} className="pc" href={`/rules/${d.id}`}>
+        <div className="grid3 rows lib" inert={!ready(s)}>{list.map(d => { const F = found(d, s.off); return <Link key={d.id} className="pc" href={`/rules/${d.id}`}>
           <span className="ph0"><Pic k={d.sample ? PIC[d.cat ?? ''] : F.length ? 'rule' : 'done'} /></span>
           <span className="tb"><b>{d.name}</b><small><em className={F.length ? 'm' : 'g'}>{F.length ? `확인할 것 ${F.length}` : '문제 없음'}</em> {[d.kind === 'skill' && '스킬', day(d.v[0].at), `${lineCount(d.v[0].t)}줄`].filter(Boolean).join(' · ')}</small><Dots F={F} />{line(d) && <small className="cut">{line(d)}</small>}</span></Link>; })}</div>
         {all.length > n && <button className="btn more" onClick={() => setN(n + MORE)}>{Math.min(MORE, all.length - n)}개 더 보기 (남은 {all.length - n}개)</button>}</section>

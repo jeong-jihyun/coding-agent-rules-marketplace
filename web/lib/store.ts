@@ -28,7 +28,7 @@ const emit = () => subs.forEach(f => f());
 function read(raw: string | null) {
   if (!raw) return;
   /* 기본 규칙은 저장하지 않고 앱에 든 것을 쓴다. 지운 것만 gone에 적는다 */
-  try { const { gone = [], ...s } = JSON.parse(raw); if (s && Array.isArray(s.docs) && typeof s.text === 'string') state = { ...INIT, met: false, base: s.text, ...s, docs: [...s.docs.filter((d: Doc) => !d.sample), ...SAMPLE_DOCS.filter(d => !gone.includes(d.id))] }; } catch { /* 망가진 저장값은 버리고 처음 상태로 */ }
+  try { const { gone = [], ...s } = JSON.parse(raw); if (s && Array.isArray(s.docs) && typeof s.text === 'string') state = { ...INIT, met: false, base: s.text, ...s, docs: [...s.docs.filter((d: Doc) => d && !d.sample && typeof d.id === 'string' && typeof d.name === 'string' && Array.isArray(d.v) && typeof d.v[0]?.t === 'string'), ...SAMPLE_DOCS.filter(d => !gone.includes(d.id))] }; } catch { /* 망가진 저장값은 버리고 처음 상태로 */ }
 }
 function subscribe(f: () => void) {
   subs.add(f);
@@ -54,6 +54,8 @@ export function onChange(f: () => void) { let was = state; const g = () => { con
 export const putSynced = (p: Partial<State> & { docs: Doc[] }) => set({ ...p, docId: p.docs.some(d => d.id === state.docId) ? state.docId : null });
 /* 이 기기에서 내 규칙과 쓰던 글을 모두 지운다 */
 export const wipe = () => { toast = null; set({ ...INIT, met: state.met }); };
+/* 이 기기에 저장한 것을 읽었는지. 읽기 전에는 목록이 바뀌므로 누르지 못하게 한다 */
+export const ready = (s: State) => s !== INIT;
 export const useStore = () => useSyncExternalStore(subscribe, () => state, () => INIT);
 export const useToast = () => useSyncExternalStore(subscribe, () => toast, () => null);
 

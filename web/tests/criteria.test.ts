@@ -19,3 +19,7 @@ test('저장할 때 적은 메모가 남고 글이 그대로면 메모만 바뀐
   const r = merge([], pack(S.get().docs)); expect(typeof r === 'string' ? r : r.docs[0].v.map(v => v.m)).toEqual(d().v.map(v => v.m));
 });
 test('메모에 비밀 값이 있으면 올리지 않는다', () => { S.open('# 가'); S.save('가', '키 sk-live-abcd1234567890ABCDabcd'); expect(toDocs(S.get()).held.length).toBe(1); });
+test('망가진 저장값이 섞여 있어도 나머지를 읽는다', async () => {
+  const raw = JSON.stringify({ text: '', docs: [null, { id: 'x' }, { id: 'aaaaaaaa', name: '가', v: [] }, { id: 'bbbbbbbb', name: '나', v: [{ at: '2026-12-01T00:00:00.000Z', t: '# 나' }] }] });
+  vi.stubGlobal('localStorage', { getItem: () => raw, setItem: () => {} }); vi.stubGlobal('addEventListener', () => {}); vi.resetModules(); const M = await import('../lib/store'); M.onChange(() => {})(); expect(M.get().docs.filter(d => !d.sample).map(d => d.name)).toEqual(['나']); vi.unstubAllGlobals();
+});
